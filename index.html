@@ -666,8 +666,21 @@ function loadGroup(tab){
   });
 }
 
+function normalizeScores(g){
+  // الإجمالي في الشيت ممكن يكون معادلة قديمة بتجمع عمود زيادة — بنحسبه هنا من التلاتة نفسهم
+  (g.students||[]).forEach(function(st){
+    var a=st.hifz, b=st.murajaa, c=st.suluk;
+    if(a==null||b==null||c==null) return;
+    var t=Math.round(((Number(a)+Number(b)+Number(c))/3)*10)/10;
+    st.totalCalc=t;
+    st.total=t;
+    if(!st.grade) st.grade=gradeOf(t);
+  });
+}
+
 function applyGroup(){
   var g=S.g; if(!g) return;
+  normalizeScores(g);
   var dates=(g.dates||[]).map(function(d){ return d.iso; });
   var t=S.today||todayISO();
   if(!S.date || dates.indexOf(S.date)<0){
