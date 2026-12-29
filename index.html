@@ -307,6 +307,49 @@ svg.diagram{width:100%;height:auto;display:block}
   .field textarea{min-height:110px}
 }
 @media (min-width:1400px){ main{max-width:1320px} }
+
+/* ================= لمسة مرحّة ================= */
+:root{
+  --bg:#FBF8F1; --bg2:#F4EEE0; --surface:#FFFFFF; --surface2:#F7F2E7;
+  --green:#0F6B4C; --green2:#15855E; --green-soft:#E4F2EB;
+  --gold:#B98A34; --gold-soft:#FAF0DA;
+}
+body{background:
+  radial-gradient(1200px 500px at 100% -10%, #EAF4EE 0%, transparent 60%),
+  radial-gradient(900px 400px at 0% 0%, #FDF3E3 0%, transparent 55%), var(--bg)}
+.hero{
+  background:linear-gradient(135deg,#12724F 0%,#0C5B41 55%,#0A4A36 100%);
+  border-radius:26px;position:relative;overflow:hidden;
+}
+.hero::before{content:'';position:absolute;inset:auto -40px -70px auto;width:220px;height:220px;border-radius:50%;
+  background:radial-gradient(circle at 30% 30%, rgba(255,255,255,.16), transparent 70%)}
+.hero .k{letter-spacing:.3px}
+.hero .pill{background:rgba(255,255,255,.18);backdrop-filter:blur(4px)}
+.card{border-radius:20px;box-shadow:0 6px 20px rgba(16,40,30,.05)}
+.stu{padding:12px 10px;border-radius:16px;transition:background .15s}
+.stu:hover{background:var(--surface2)}
+.stu .nm b,.stu .nm{font-weight:700}
+.seg{gap:6px}
+.seg button{border-radius:12px;min-width:44px;height:40px;font-weight:800;border:1px solid var(--line);
+  background:var(--surface);transition:transform .12s,background .15s,color .15s}
+.seg button:active{transform:scale(.94)}
+.seg button[aria-pressed="true"]{color:#fff;border-color:transparent}
+.seg button[data-c="ح"][aria-pressed="true"]{background:var(--green)}
+.seg button[data-c="غ"][aria-pressed="true"]{background:#B4483F}
+.seg button[data-c="ب"][aria-pressed="true"]{background:var(--gold)}
+.chip{border-radius:14px;background:var(--surface);border:1px solid var(--line);padding:8px 12px;font-weight:700}
+.chip[aria-pressed="true"]{background:var(--green);color:#fff;border-color:transparent}
+.section-title{display:flex;align-items:center;gap:8px}
+.section-title::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--gold);display:inline-block}
+.stat{border-radius:18px;background:linear-gradient(180deg,#fff, #FCF9F2);border:1px solid var(--line)}
+.stat .n{font-weight:900;color:var(--green)}
+.btn.primary{background:linear-gradient(180deg,var(--green2),var(--green));border-radius:16px;box-shadow:0 8px 18px rgba(15,107,76,.22)}
+.gcard{border-radius:26px;box-shadow:0 24px 60px rgba(0,0,0,.28)}
+.gtabs{border-radius:16px}
+.gbtn{border-radius:16px;background:linear-gradient(180deg,var(--green2),var(--green));box-shadow:0 10px 22px rgba(15,107,76,.28)}
+.glogo{background:linear-gradient(180deg,#EAF6EF,#DCEFE5)}
+.tabbar{border-radius:22px}
+.tabbar button[aria-selected="true"]{transform:translateY(-1px)}
 </style>
 </head>
 <body>
