@@ -367,7 +367,7 @@ svg.diagram{width:100%;height:auto;display:block}
 (function(){
 'use strict';
 
-var API   = 'https://script.google.com/macros/s/AKfycbwu7NIjV5iaFkJ5m2D1_xI2hX5EuopLHXKXn_llySsiSU0UAIfuI-bpZhEIZ9ifAwEGsw/exec';
+var API   = 'https://script.google.com/macros/s/AKfycbyu3Lscs_P8p776vJecA0_mSWSHyfKetY7cqQQUvr3KpD0FMZOT-cdd7sXhNRps0P0Wzw/exec';
 var TOKEN = 'mqrd9adc4d542b8b0c737d5067f';
 var SHEET_URL = 'https://docs.google.com/spreadsheets/d/14IFM9eWU88enj0_cuqC_Y0Gqjn0lyCl2IUVvUrjF3fc/edit';
 var LS = 'maqraa.v1';
@@ -650,8 +650,10 @@ function renderStudentHistory(name){
     var box=$('f-scores'); if(!box) return;
     var rows=(r&&r.rows)||[];
     box.innerHTML = rows.length ? rows.map(function(h){
-      return '<div class="kv"><span>'+esc(h.ts)+(h.surah?' · '+esc(h.surah):'')+'</span><span>'+num(h.total)+' <span class="badge '+gradeClass(h.grade)+'">'+esc(h.grade||'—')+'</span></span></div>';
-    }).join('') : '<div class="tiny muted">لسه مفيش درجات متسجلة من التطبيق — أول حفظ هيظهر هنا.</div>';
+      var heard = (h.from||h.to) ? ('من '+esc(h.from||'—')+' إلى '+esc(h.to||'—')) : (h.surah?esc(h.surah):'');
+      return '<div class="kv"><span>'+esc(h.date||h.ts)+(heard?'<div class="tiny muted">'+heard+'</div>':'')+'</span>'+
+             '<span>'+num(h.total)+' <span class="badge '+gradeClass(h.grade)+'">'+esc(h.grade||'—')+'</span></span></div>';
+    }).join('') : '<div class="tiny muted">لسه مفيش تسميع متسجل من التطبيق — أول حفظ هيظهر هنا.</div>';
   }).catch(function(){
     var box=$('f-scores'); if(box) box.innerHTML='<div class="tiny muted">مش قادر أحمّل السجل دلوقتي.</div>';
   });
@@ -667,6 +669,10 @@ function openStudent(name){
     '<div class="tiny muted">'+wd(S.date)+' '+dmy(S.date)+' · اتسجل حاضر</div>'+
     '<div class="field"><label for="f-parts">الأجزاء</label><input type="text" id="f-parts" value="'+esc(s.parts||'')+'" placeholder="مثال: جزء عم"></div>'+
     '<div class="field"><label for="f-surah">السورة الحالية (من الناس حتى)</label><input type="text" id="f-surah" value="'+esc(s.surah||'')+'" placeholder="مثال: عبس"></div>'+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'+
+      '<div class="field"><label for="f-from">سمّع من سورة</label><input type="text" id="f-from" placeholder="مثال: النبأ"></div>'+
+      '<div class="field"><label for="f-to">إلى سورة</label><input type="text" id="f-to" placeholder="مثال: عبس"></div>'+
+    '</div>'+
     stepper('hifz','الحفظ /٦', s.hifz, 6, 0.5)+
     stepper('att','الحضور /٢', s.att, 2, 0.5)+
     stepper('suluk','السلوك /٢', s.suluk, 2, 0.5)+
@@ -705,9 +711,10 @@ function openStudent(name){
   $('f-save').addEventListener('click', function(){
     var v=vals();
     var entry={ name:s.name, parts:$('f-parts').value.trim(), surah:$('f-surah').value.trim(),
+                from:$('f-from').value.trim(), to:$('f-to').value.trim(),
                 hifz:v.hifz, att:v.att, suluk:v.suluk, notes:$('f-notes').value.trim() };
     var btn=this; btn.disabled=true; btn.innerHTML='<span class="spin"></span> جارٍ الحفظ…';
-    var payload={action:'progress', tab:S.g.tab, teacher:S.teacher, entries:[entry]};
+    var payload={action:'progress', tab:S.g.tab, teacher:S.teacher, date:S.date, entries:[entry]};
     var mark=(S.marks[s.name]||''), markChanged = mark!==(S.base[s.name]||'');
     var attPayload = markChanged ? {action:'attendance', tab:S.g.tab, teacher:S.teacher, date:S.date,
                                      entries:[{name:s.name, code:mark}]} : null;
