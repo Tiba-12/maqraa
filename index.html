@@ -360,6 +360,19 @@ body{background:
 .ftable td.ac-g1{color:#0E6B4E;font-weight:800}
 .ftable td.ac-g3{color:#B42318;font-weight:800}
 .ftable td.ac-g2{color:#B54708;font-weight:800}
+.valinp{width:64px;text-align:center;font-weight:900;font-size:17px;border:0;background:transparent;color:var(--text);padding:2px 0;border-bottom:1px dashed var(--line)}
+html[data-theme="dark"] .tscroll{background:#13251F;border-color:#2A473C}
+html[data-theme="dark"] .ftable th{background:#1B3A2E;color:#EAF6EF}
+html[data-theme="dark"] .ftable td{border-bottom-color:#2A473C;color:#F2F7F4}
+html[data-theme="dark"] .ftable td.nmc{color:#FFFFFF}
+html[data-theme="dark"] .ftable td.ntc{color:#C9D8D1}
+html[data-theme="dark"] .ftable tr.fr-g1 td{background:#14301F}
+html[data-theme="dark"] .ftable tr.fr-g2 td{background:#332A12}
+html[data-theme="dark"] .ftable tr.fr-g3 td{background:#3A1A1A}
+html[data-theme="dark"] .ftable td.ac-g1{color:#7BE0AE}
+html[data-theme="dark"] .ftable td.ac-g3{color:#FF9B9B}
+html[data-theme="dark"] .ftable td.ac-g2{color:#FFC978}
+html[data-theme="dark"] .ftitle{color:#EAF6EF}
 .clrbtn{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:#fff;color:#B42318;font-weight:900;font-size:12px;line-height:1;margin-inline-start:6px;flex:0 0 auto}
 .fhead{margin:4px 2px 8px}
 .ftitle{font-weight:900;font-size:14px;color:var(--green)}
@@ -895,7 +908,7 @@ function stepper(key,label,val,max,step){
   var v=(val==null?0:val);
   return '<div class="field"><label>'+label+'</label><div class="stepper" id="st-'+key+'" data-v="'+v+'" data-max="'+max+'">'+
     '<button data-k="'+key+'" data-d="-'+step+'" aria-label="تقليل">−</button>'+
-    '<div class="val">'+num(v)+'</div>'+
+    '<input class="valinp" type="text" inputmode="decimal" value="'+num(v)+'" aria-label="'+label+'">'+
     '<button data-k="'+key+'" data-d="'+step+'" aria-label="زيادة">+</button></div></div>';
 }
 
@@ -1102,14 +1115,39 @@ function openStudent(name){
         ? ('الإجمالي اللي كتبته ('+ot+') مش مطابق لمجموع الدرجات ('+num(tot)+')') : '';
     }
   }
+  function arToEn(str){
+    var map={'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','٫':'.',',':'.','.':'.'};
+    return String(str||'').split('').map(function(ch){ return map[ch]!=null?map[ch]:ch; }).join('');
+  }
+  function setStep(box, v, inp){
+    var max=parseFloat(box.getAttribute('data-max'));
+    v=Math.round((v)*10)/10;
+    v=Math.max(0, Math.min(max, v));
+    box.setAttribute('data-v', v);
+    if(inp) inp.value=num(v);
+    else { var el=box.querySelector('.val'); if(el) el.textContent=num(v); }
+    upd(); if(typeof snapDraft==='function') snapDraft();
+  }
   Array.prototype.forEach.call($('sheetBody').querySelectorAll('.stepper button'), function(b){
     b.addEventListener('click', function(){
       var k=b.getAttribute('data-k'), d=parseFloat(b.getAttribute('data-d'));
-      var box=$('st-'+k), max=parseFloat(box.getAttribute('data-max'));
-      var v=Math.round(((parseFloat(box.getAttribute('data-v'))||0)+d)*10)/10;
-      v=Math.max(0, Math.min(max, v));
-      box.setAttribute('data-v', v); box.querySelector('.val').textContent=num(v); upd();
+      var box=$('st-'+k);
+      setStep(box, (parseFloat(box.getAttribute('data-v'))||0)+d, box.querySelector('.valinp'));
     });
+  });
+  Array.prototype.forEach.call($('sheetBody').querySelectorAll('.valinp'), function(inp){
+    var box=inp.closest('.stepper');
+    inp.addEventListener('input', function(){
+      var raw=arToEn(inp.value).replace(/[^0-9.]/g,'');
+      var n=parseFloat(raw);
+      if(isNaN(n)){ box.setAttribute('data-v', 0); upd(); return; }
+      var max=parseFloat(box.getAttribute('data-max'));
+      if(n>max){ n=max; }
+      box.setAttribute('data-v', Math.round(n*10)/10);
+      upd(); if(typeof snapDraft==='function') snapDraft();
+    });
+    inp.addEventListener('blur', function(){ var box2=inp.closest('.stepper'); setStep(box2, parseFloat(box2.getAttribute('data-v'))||0, inp); });
+    inp.addEventListener('keydown', function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); inp.blur(); } });
   });
   function statusLine(){
     var el=$('f-status'); if(!el) return;
