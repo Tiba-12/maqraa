@@ -372,6 +372,7 @@ svg.diagram{width:100%;height:auto;display:block}
       <div class="kv"><span>الوضع</span><span class="v" id="setTheme">تلقائي</span></div>
       <button class="btn wide" id="btnInstall" style="margin-top:12px">تثبيت التطبيق على الشاشة</button>
       <button class="btn wide" id="btnCopy" style="margin-top:10px">نسخ لينك التطبيق</button>
+      <button class="btn wide" id="btnLogout" style="margin-top:10px;color:var(--red)">تسجيل خروج</button>
       <p class="tiny muted" style="margin:12px 0 0" id="aboutText">
         كل تسجيل في التطبيق يوصل لشيت «شيت_مقرأة_الرحمن_متابعة» في جوجل: الحضور في كشف الحضور والغياب،
         والحفظ والسلوك في كشف المتابعة، وكل عملية تتسجل باسم الشيخ اللي عملها في تبويب «سجل التطبيق».
@@ -421,7 +422,6 @@ svg.diagram{width:100%;height:auto;display:block}
     <div class="gtabs" id="gTabs">
       <button data-g="in" class="on">دخول</button>
       <button data-g="req">طلب دخول</button>
-      <button data-g="sup">المسئول</button>
     </div>
 
     <div id="gIn">
@@ -437,14 +437,13 @@ svg.diagram{width:100%;height:auto;display:block}
       <button class="gbtn" id="btnReq">ابعت طلب الدخول</button>
     </div>
 
-    <div id="gSup" class="ghide">
-      <div id="gSupSetup" class="ghide">
-        <label class="gf"><span>أول مرة: اختار كلمة سر المسئول</span><input id="supNew" type="password" placeholder="٦ حروف على الأقل"></label>
-        <button class="gbtn" id="btnSupSet">حفظ كلمة السر</button>
-      </div>
-      <div id="gSupLogin">
-        <label class="gf"><span>كلمة سر المسئول</span><input id="supPass" type="password" placeholder="••••••"></label>
-        <button class="gbtn" id="btnSupLogin">دخول المسئول</button>
+    <div id="gSetup" class="ghide">
+      <p class="gsub" style="margin-bottom:12px" id="gSetupHint">أول دخول ليك: هنبعت كود على إيميلك، تحدده وتختار كلمة السر بتاعتك.</p>
+      <button class="gbtn" id="btnSendCode">ابعت الكود على إيميلي</button>
+      <div id="gSetupFields" class="ghide" style="margin-top:12px">
+        <label class="gf"><span>الكود اللي وصلك</span><input id="suCode" inputmode="numeric" placeholder="٦ أرقام"></label>
+        <label class="gf"><span>اختار كلمة السر</span><input id="suPass" type="password" placeholder="٦ حروف على الأقل"></label>
+        <button class="gbtn" id="btnFinishSetup">تم، ادخل</button>
       </div>
     </div>
 
@@ -464,7 +463,7 @@ svg.diagram{width:100%;height:auto;display:block}
 (function(){
 'use strict';
 
-var API   = 'https://script.google.com/macros/s/AKfycbzr2omactm-wG6Ajub766kWYx0KR0YYoypN_42OnKIveVro5fP96defCk_8oMYjbCPGzw/exec';
+var API   = 'https://script.google.com/macros/s/AKfycbyvhrycNrTaFdavYz3T-HHGY3TxgwgAbI7x3k4F5GqWA5Fn-0gtIcqcJYLl8BI8ckbpGQ/exec';
 var TOK_KEY = 'mq.tok', ME_KEY = 'mq.me';
 var SHEET_URL = 'https://docs.google.com/spreadsheets/d/14IFM9eWU88enj0_cuqC_Y0Gqjn0lyCl2IUVvUrjF3fc/edit';
 var LS = 'maqraa.v1';
@@ -800,9 +799,10 @@ function openStudent(name){
       '<div class="chips" id="f-chips" style="margin-bottom:8px">'+NOTE_CHIPS.map(function(t){ return '<button type="button" class="chip" data-chip="'+esc(t)+'">'+esc(t)+'</button>'; }).join('')+'</div>'+
       '<textarea id="f-notes" placeholder="اكتب ملاحظة أو دوس على واحد من اللي فوق"></textarea></div>'+
     '<button class="btn primary wide" id="f-save" style="margin-top:16px">حفظ في الشيت</button>'+
+    (isSup()?'<button class="linkbtn" id="f-move">نقل الطالب لمجموعة تانية</button>':'')+
     '<button class="linkbtn" id="f-stage">طلب تغيير مرحلة</button>'+
     '<button class="linkbtn" id="f-note">ملاحظة للمسئول</button>'+
-    (isSup()?'<button class="linkbtn" id="f-move">نقل الطالب لمجموعة تانية</button>':'')+
+
     '<div class="section-title" style="margin:20px 0 8px">سجل الطالب</div>'+
     '<div id="f-hist"><div class="tiny muted">جارٍ التحميل…</div></div>'+
     '<button class="btn wide" id="f-cancel" style="margin-top:10px">إغلاق</button>';
@@ -1137,6 +1137,17 @@ function init(){
   $('btnRefresh').addEventListener('click', function(){
     loadGroups(true).then(function(){ return loadGroup(S.tab); }).then(function(){ toast('تم التحديث من الشيت ✓'); });
   });
+  if($('btnLogout')) $('btnLogout').addEventListener('click', function(){
+    var me=ME()||{};
+    if(!confirm('تسجيل الخروج؟ هتحتاج تدخل تاني بكلمة السر.')) return;
+    try{
+      clearSession();
+      localStorage.removeItem(LS); localStorage.removeItem(LS+'.groups');
+      Object.keys(localStorage).forEach(function(k){ if(k.indexOf(LS+'.g.')===0) localStorage.removeItem(k); });
+    }catch(e){}
+    S.marks={}; S.base={}; S.queue=[]; S.g=null; S.all=null;
+    location.reload();
+  });
   $('btnCopy').addEventListener('click', function(){
     var url=location.href.split('#')[0];
     if(navigator.clipboard) navigator.clipboard.writeText(url).then(function(){ toast('تم نسخ اللينك ✓'); });
@@ -1150,6 +1161,14 @@ function init(){
   $('scrim').addEventListener('click', closeSheet);
   window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); window.__installPrompt=e; });
   window.addEventListener('online', flushQueue);
+  window.addEventListener('focus', function(){
+    if(!TK()) return;
+    get({action:'me'}).then(function(r){
+      if(!r || !r.ok) return;
+      var cur=ME()||{};
+      if((r.role||'') !== (cur.role||'')){ setSession(TK(), {name:r.name, role:r.role, tab:r.tab}); location.reload(); }
+    }).catch(function(){});
+  });
   if(window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
   if(isSup()){ setView('admin'); }
@@ -1188,13 +1207,22 @@ function gateOpen(msg){
   gateMsg(msg||'');
   get({action:'ping'}).then(function(r){
     if(!r || !r.ok) return;
+    if(r.ownerExists === false){
+      // أول تشغيل: مفيش مسئول لسه — نجهّز شاشة التهيئة
+      ['in','req'].forEach(function(k){ var b=$('g'+k.charAt(0).toUpperCase()+k.slice(1)); if(b) b.classList.add('ghide'); });
+      if($('gTabs')) $('gTabs').classList.add('ghide');
+      $('gSetup').classList.remove('ghide');
+      $('gSetupFields').classList.remove('ghide');
+      if($('btnSendCode')) $('btnSendCode').classList.add('ghide');
+      if($('suCode')) $('suCode').parentNode.classList.add('ghide');
+      if($('gSetupHint')) $('gSetupHint').textContent = 'أول تشغيل: اكتب اسمك الكامل واختار كلمة سر ليك — هتبقى انت المسئول.';
+      window.__bootOwner = true;
+    }
     var sel=$('rqTab');
     if(sel && !sel.options.length){
       sel.innerHTML=(r.groups||[]).map(function(x){ return '<option value="'+esc(x.tab)+'">'+esc(x.label)+'</option>'; }).join('');
     }
-    var st=$('gSupSetup'), lg=$('gSupLogin');
-    if(r.supSet){ if(st) st.classList.add('ghide'); if(lg) lg.classList.remove('ghide'); }
-    else { if(st) st.classList.remove('ghide'); if(lg) lg.classList.add('ghide'); }
+
   });
 }
 function gateClose(){ var g=$('gate'); if(g) g.classList.remove('on'); }
@@ -1247,6 +1275,13 @@ function bindGate(){
       self.disabled=false;
       if(r && r.ok) return afterLogin(r.token, {name:r.name, role:r.role, tab:r.tab});
       var e=(r&&r.error)||'';
+      if(e==='needs_setup'){
+        ['in','req'].forEach(function(k){ var b=$('g'+k.charAt(0).toUpperCase()+k.slice(1)); if(b) b.classList.add('ghide'); });
+        if($('gTabs')) $('gTabs').classList.add('ghide');
+        $('gSetup').classList.remove('ghide');
+        gateMsg('أول دخول — ابعت الكود على إيميلك');
+        return;
+      }
       if(e==='not_allowed') gateMsg('الاسم ده مش مسموح بيه لسه. ابعت «طلب دخول» واستنى موافقة المسئول.');
       else if(e==='bad_code') gateMsg('كلمة السر غلط'+(r.tries?' ('+r.tries+'/5)':''));
       else if(e==='locked') gateMsg('اتقفلت ١٥ دقيقة بسبب محاولات كتير. جرّب بعد شوية.');
@@ -1265,24 +1300,41 @@ function bindGate(){
       else gateMsg('مش عارف أبعت الطلب، جرّب تاني.');
     }).catch(function(){ self.disabled=false; gateMsg('مفيش نت، جرّب تاني.'); });
   };
-  $('btnSupSet').onclick=function(){
-    var p=$('supNew').value; if(p.length<6){ gateMsg('٦ حروف على الأقل'); return; }
+  $('btnSendCode').onclick=function(){
+    var n=$('inName').value.trim();
+    if(!n){ gateMsg('اكتب اسمك الأول في خانة الاسم'); return; }
     this.disabled=true; var self=this;
-    get({action:'supSet', pass:p}).then(function(r){
+    get({action:'startSetup', name:n}).then(function(r){
       self.disabled=false;
-      if(r && r.ok) return afterLogin(r.token, {name:'المسئول', role:'sup', tab:''});
-      gateMsg(r && r.error==='already_set' ? 'فيه كلمة سر بالفعل، استخدم خانة الدخول.' : 'مش عارف أحفظ، جرّب تاني.');
-    });
+      if(r && r.ok){ $('gSetupFields').classList.remove('ghide'); gateMsg('بعتنا الكود على إيميل المسئول ✓', true); }
+      else if(r && r.error==='has_pass') gateMsg('حسابك فيه كلمة سر بالفعل — استخدم تاب «دخول».');
+      else gateMsg('مش عارف أبعت الكود، جرّب تاني.');
+    }).catch(function(){ self.disabled=false; gateMsg('مفيش نت، جرّب تاني.'); });
   };
-  $('btnSupLogin').onclick=function(){
-    var p=$('supPass').value; if(!p){ gateMsg('اكتب كلمة السر'); return; }
+  $('btnFinishSetup').onclick=function(){
+    var n=$('inName').value.trim(), p=$('suPass').value;
+    if(window.__bootOwner){
+      if(!n || p.length<6){ gateMsg('اكتب اسمك وكلمة سر ٦ حروف على الأقل'); return; }
+      this.disabled=true; var self2=this;
+      get({action:'firstOwner', name:n, pass:p}).then(function(r){
+        self2.disabled=false;
+        if(r && r.ok) return afterLogin(r.token, {name:r.name, role:'sup', tab:''});
+        gateMsg(r && r.error==='already' ? 'فيه مسئول مسجل بالفعل — استخدم تاب «دخول».' : 'مش عارف أحفظ، جرّب تاني.');
+      }).catch(function(){ self2.disabled=false; gateMsg('مفيش نت، جرّب تاني.'); });
+      return;
+    }
+    var c=$('suCode').value.trim();
+    if(!c || !p){ gateMsg('اكتب الكود وكلمة السر'); return; }
     this.disabled=true; var self=this;
-    get({action:'supLogin', pass:p}).then(function(r){
+    get({action:'finishSetup', name:n, code:c, pass:p}).then(function(r){
       self.disabled=false;
-      if(r && r.ok) return afterLogin(r.token, {name:'المسئول', role:'sup', tab:''});
+      if(r && r.ok) return afterLogin(r.token, {name:r.name, role:r.role, tab:r.tab});
       var e=(r&&r.error)||'';
-      gateMsg(e==='locked'?'اتقفلت ١٥ دقيقة. جرّب بعد شوية.':'كلمة السر غلط');
-    });
+      if(e==='bad_code') gateMsg('الكود غلط');
+      else if(e==='expired'||e==='no_code') gateMsg('الكود انتهى، اطلب كود جديد');
+      else if(e==='short') gateMsg('كلمة السر ٦ حروف على الأقل');
+      else gateMsg('مش عارف أكمّل، جرّب تاني.');
+    }).catch(function(){ self.disabled=false; gateMsg('مفيش نت، جرّب تاني.'); });
   };
   $('btnOpenApp').onclick=function(){
     var me=ME()||{}; me.role='sup';
