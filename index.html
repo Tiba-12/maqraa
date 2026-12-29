@@ -230,6 +230,38 @@ html[data-theme="dark"] .hero{box-shadow:0 14px 30px rgba(0,0,0,.45)}
 @keyframes sh{0%{background-position:100% 0}100%{background-position:0 0}}
 svg.diagram{width:100%;height:auto;display:block}
 @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+
+/* ===== شاشة الدخول ===== */
+#gate{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;padding:18px;
+  background:linear-gradient(160deg,#0E6B4E 0%,#0A4A37 55%,#083A2B 100%);overflow:auto}
+#gate.on{display:flex}
+.gcard{width:100%;max-width:430px;background:var(--surface);border-radius:22px;padding:22px 20px 18px;
+  box-shadow:0 18px 50px rgba(0,0,0,.28);margin:auto}
+.glogo{width:58px;height:58px;border-radius:16px;background:var(--green-soft);display:grid;place-items:center;
+  font-size:26px;margin:0 auto 10px}
+.gtitle{text-align:center;font-weight:900;font-size:20px;margin:0 0 2px}
+.gsub{text-align:center;color:var(--muted);font-size:13px;margin:0 0 16px}
+.gtabs{display:flex;gap:6px;background:var(--surface2);padding:5px;border-radius:14px;margin-bottom:14px}
+.gtabs button{flex:1;border:0;background:transparent;padding:9px 4px;border-radius:10px;font:inherit;font-size:13px;
+  font-weight:700;color:var(--muted);cursor:pointer}
+.gtabs button.on{background:var(--surface);color:var(--green);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.gf{display:block;margin-bottom:10px}
+.gf span{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:5px}
+.gf input,.gf select{width:100%;box-sizing:border-box;padding:12px 13px;border-radius:12px;border:1px solid var(--line);
+  background:var(--surface);color:var(--ink);font:inherit;font-size:15px}
+.gbtn{width:100%;padding:14px;border:0;border-radius:14px;background:var(--green);color:#fff;font:inherit;
+  font-size:16px;font-weight:800;cursor:pointer;margin-top:4px}
+.gbtn:disabled{opacity:.6}
+.gmsg{min-height:20px;font-size:13px;text-align:center;margin-top:10px;color:var(--red)}
+.gmsg.ok{color:var(--green)}
+.ghide{display:none}
+.pend{border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:9px;background:var(--surface2)}
+.pend b{display:block;font-size:15px}
+.pend small{color:var(--muted)}
+.prow{display:flex;gap:8px;margin-top:9px}
+.prow button{flex:1;border:0;border-radius:11px;padding:10px;font:inherit;font-weight:800;font-size:13px;cursor:pointer}
+.pok{background:var(--green);color:#fff}
+.pno{background:var(--red-soft);color:var(--red)}
 </style>
 </head>
 <body>
@@ -361,14 +393,60 @@ svg.diagram{width:100%;height:auto;display:block}
   <div class="grab"></div>
   <div id="sheetBody"></div>
 </div>
+
+<div id="gate">
+  <div class="gcard">
+    <div class="glogo">📖</div>
+    <h1 class="gtitle">مقرأة دار السعادة</h1>
+    <p class="gsub">سجّل حضورك ومتابعتك، وكل حاجة بتوصل للشيت</p>
+
+    <div class="gtabs" id="gTabs">
+      <button data-g="in" class="on">دخول</button>
+      <button data-g="req">طلب دخول</button>
+      <button data-g="sup">المسئول</button>
+    </div>
+
+    <div id="gIn">
+      <label class="gf"><span>الاسم</span><input id="inName" autocomplete="username" placeholder="اسمك زي ما سجلته"></label>
+      <label class="gf"><span>كلمة السر</span><input id="inCode" type="password" autocomplete="current-password" placeholder="••••••"></label>
+      <button class="gbtn" id="btnLogin">دخول</button>
+    </div>
+
+    <div id="gReq" class="ghide">
+      <label class="gf"><span>الاسم</span><input id="rqName" autocomplete="name" placeholder="اسمك بالكامل"></label>
+      <label class="gf"><span>المجموعة</span><select id="rqTab"></select></label>
+      <label class="gf"><span>اختار كلمة سر</span><input id="rqPass" type="password" autocomplete="new-password" placeholder="٤ حروف أو أرقام على الأقل"></label>
+      <button class="gbtn" id="btnReq">ابعت طلب الدخول</button>
+    </div>
+
+    <div id="gSup" class="ghide">
+      <div id="gSupSetup" class="ghide">
+        <label class="gf"><span>أول مرة: اختار كلمة سر المسئول</span><input id="supNew" type="password" placeholder="٦ حروف على الأقل"></label>
+        <button class="gbtn" id="btnSupSet">حفظ كلمة السر</button>
+      </div>
+      <div id="gSupLogin">
+        <label class="gf"><span>كلمة سر المسئول</span><input id="supPass" type="password" placeholder="••••••"></label>
+        <button class="gbtn" id="btnSupLogin">دخول المسئول</button>
+      </div>
+    </div>
+
+    <div id="gPend" class="ghide">
+      <div style="font-weight:800;margin-bottom:10px">طلبات الدخول المستنية</div>
+      <div id="gPendList"></div>
+      <button class="gbtn" id="btnOpenApp" style="margin-top:6px">افتح التطبيق</button>
+    </div>
+
+    <div class="gmsg" id="gMsg"></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
 (function(){
 'use strict';
 
-var API   = 'https://script.google.com/macros/s/AKfycby0F9I47sIQpa-phY1HBKJk5qZIY79bBr67QboVwCS3dBVecYRFWuBL0NGoYR_z1hIKuQ/exec';
-var TOKEN = 'mqrd9adc4d542b8b0c737d5067f';
+var API   = 'https://script.google.com/macros/s/AKfycbyvy9dKaUWa_Cf8VnQhTePwERSjOIE3Hz_M1xdI4dNoQBnOAtzEpDYsPb6HeT_ZGBGFeA/exec';
+var TOK_KEY = 'mq.tok', ME_KEY = 'mq.me';
 var SHEET_URL = 'https://docs.google.com/spreadsheets/d/14IFM9eWU88enj0_cuqC_Y0Gqjn0lyCl2IUVvUrjF3fc/edit';
 var LS = 'maqraa.v1';
 var WD = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
@@ -408,13 +486,24 @@ function applyTheme(){
   var m=document.querySelector('meta[name=theme-color]'); if(m) m.setAttribute('content', dark?'#0E1512':'#0E6B4E');
 }
 
+function TK(){ try{ return localStorage.getItem(TOK_KEY)||''; }catch(e){ return ''; } }
+function ME(){ try{ return JSON.parse(localStorage.getItem(ME_KEY)||'null'); }catch(e){ return null; } }
+function setSession(tok, me){ try{ localStorage.setItem(TOK_KEY, tok); localStorage.setItem(ME_KEY, JSON.stringify(me||{})); }catch(e){} }
+function clearSession(){ try{ localStorage.removeItem(TOK_KEY); localStorage.removeItem(ME_KEY); }catch(e){} }
+function authFail(msg){
+  clearSession();
+  if(typeof gateOpen==='function') gateOpen(msg||'');
+  return {ok:false, error:'auth'};
+}
 function get(params){
-  var q=new URLSearchParams(Object.assign({token:TOKEN}, params));
-  return fetch(API+'?'+q.toString(), {method:'GET'}).then(function(r){ return r.json(); });
+  var q=new URLSearchParams(Object.assign({token:TK()}, params));
+  return fetch(API+'?'+q.toString(), {method:'GET'}).then(function(r){ return r.json(); })
+    .then(function(j){ if(j && j.error==='auth') return authFail(); return j; });
 }
 function post(body){
   return fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body:JSON.stringify(Object.assign({token:TOKEN}, body))}).then(function(r){ return r.json(); });
+    body:JSON.stringify(Object.assign({token:TK()}, body))}).then(function(r){ return r.json(); })
+    .then(function(j){ if(j && j.error==='auth') return authFail(); return j; });
 }
 
 function loadGroups(force){
@@ -950,6 +1039,7 @@ function setView(v){
 
 function init(){
   load(); applyTheme();
+  if(!TK()){ gateOpen(''); return; }
   Array.prototype.forEach.call(document.querySelectorAll('.tabbar button'), function(b){
     b.addEventListener('click', function(){ setView(b.getAttribute('data-view')); });
   });
@@ -997,7 +1087,126 @@ function init(){
     window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
   }
 }
-document.addEventListener('DOMContentLoaded', init);
+
+/* ===== الدخول والصلاحيات ===== */
+function gateMsg(t, ok){ var m=$('gMsg'); if(!m) return; m.textContent=t||''; m.className='gmsg'+(ok?' ok':''); }
+function gateTab(which){
+  ['in','req','sup'].forEach(function(k){
+    var box=$('g'+k.charAt(0).toUpperCase()+k.slice(1));
+    if(box) box.classList.toggle('ghide', k!==which);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#gTabs button'), function(b){
+    b.classList.toggle('on', b.getAttribute('data-g')===which);
+  });
+  gateMsg('');
+}
+function gateOpen(msg){
+  var g=$('gate'); if(!g) return;
+  g.classList.add('on');
+  gateMsg(msg||'');
+  get({action:'ping'}).then(function(r){
+    if(!r || !r.ok) return;
+    var sel=$('rqTab');
+    if(sel && !sel.options.length){
+      sel.innerHTML=(r.groups||[]).map(function(x){ return '<option value="'+esc(x.tab)+'">'+esc(x.label)+'</option>'; }).join('');
+    }
+    var st=$('gSupSetup'), lg=$('gSupLogin');
+    if(r.supSet){ if(st) st.classList.add('ghide'); if(lg) lg.classList.remove('ghide'); }
+    else { if(st) st.classList.remove('ghide'); if(lg) lg.classList.add('ghide'); }
+  });
+}
+function gateClose(){ var g=$('gate'); if(g) g.classList.remove('on'); }
+function afterLogin(tok, me){
+  setSession(tok, me);
+  if(me.role==='sup'){ gateShowPending(); return; }
+  S.teacher = me.name || S.teacher;
+  if(me.tab) S.tab = me.tab;
+  save(); gateClose(); init();
+}
+function gateShowPending(){
+  ['in','req','sup'].forEach(function(k){ var b=$('g'+k.charAt(0).toUpperCase()+k.slice(1)); if(b) b.classList.add('ghide'); });
+  if($('gTabs')) $('gTabs').classList.add('ghide');
+  $('gPend').classList.remove('ghide');
+  var list=$('gPendList'); list.innerHTML='<div style="color:var(--muted);font-size:13px">بجيب الطلبات…</div>';
+  get({action:'supPending'}).then(function(r){
+    if(!r || !r.ok){ list.innerHTML='<div style="color:var(--red);font-size:13px">مش قادر أجيب الطلبات</div>'; return; }
+    if(!r.requests.length){ list.innerHTML='<div style="color:var(--muted);font-size:13px">مفيش طلبات جديدة</div>'; return; }
+    list.innerHTML = r.requests.map(function(q){
+      return '<div class="pend"><b>'+esc(q.name)+'</b><small>'+esc(q.tab||'من غير مجموعة')+' · '+esc(q.when)+'</small>'+
+        '<div class="prow"><button class="pok" data-ok="'+esc(q.name)+'" data-tab="'+esc(q.tab)+'">موافق</button>'+
+        '<button class="pno" data-no="'+esc(q.name)+'">رفض</button></div></div>';
+    }).join('');
+    Array.prototype.forEach.call(list.querySelectorAll('[data-ok]'), function(b){
+      b.onclick=function(){ b.disabled=true;
+        get({action:'supApprove', name:b.getAttribute('data-ok'), tab:b.getAttribute('data-tab')}).then(function(r){
+          toast(r && r.ok ? 'تمت الموافقة ✓' : 'مش تمت', 2200); gateShowPending(); });
+      };
+    });
+    Array.prototype.forEach.call(list.querySelectorAll('[data-no]'), function(b){
+      b.onclick=function(){ b.disabled=true;
+        get({action:'supReject', name:b.getAttribute('data-no')}).then(function(){ toast('تم الرفض', 2000); gateShowPending(); });
+      };
+    });
+  });
+}
+function bindGate(){
+  Array.prototype.forEach.call(document.querySelectorAll('#gTabs button'), function(b){
+    b.onclick=function(){ gateTab(b.getAttribute('data-g')); };
+  });
+  $('btnLogin').onclick=function(){
+    var n=$('inName').value.trim(), c=$('inCode').value.trim();
+    if(!n || !c){ gateMsg('اكتب الاسم وكلمة السر'); return; }
+    this.disabled=true; var self=this; gateMsg('بتحقق…');
+    get({action:'login', name:n, code:c}).then(function(r){
+      self.disabled=false;
+      if(r && r.ok) return afterLogin(r.token, {name:r.name, role:r.role, tab:r.tab});
+      var e=(r&&r.error)||'';
+      if(e==='not_allowed') gateMsg('الاسم ده مش مسموح بيه لسه. ابعت «طلب دخول» واستنى موافقة المسئول.');
+      else if(e==='bad_code') gateMsg('كلمة السر غلط'+(r.tries?' ('+r.tries+'/5)':''));
+      else if(e==='locked') gateMsg('اتقفلت ١٥ دقيقة بسبب محاولات كتير. جرّب بعد شوية.');
+      else if(e==='blocked') gateMsg('الحساب موقوف. كلّم المسئول.');
+      else gateMsg('مش عارف أدخّلك دلوقتي، جرّب تاني.');
+    }).catch(function(){ self.disabled=false; gateMsg('مفيش نت، جرّب تاني.'); });
+  };
+  $('btnReq').onclick=function(){
+    var n=$('rqName').value.trim(), t=$('rqTab').value, pw=$('rqPass').value;
+    if(!n || !pw){ gateMsg('اكتب اسمك وكلمة السر'); return; }
+    if(pw.length<4){ gateMsg('كلمة السر ٤ حروف على الأقل'); return; }
+    this.disabled=true; var self=this;
+    get({action:'requestAccess', name:n, tab:t, pass:pw}).then(function(r){
+      self.disabled=false;
+      if(r && r.ok){ gateMsg('وصل طلبك ✓ مستني موافقة المسئول، وبعدها تدخل بكلمة السر اللي اخترتها.', true); }
+      else gateMsg('مش عارف أبعت الطلب، جرّب تاني.');
+    }).catch(function(){ self.disabled=false; gateMsg('مفيش نت، جرّب تاني.'); });
+  };
+  $('btnSupSet').onclick=function(){
+    var p=$('supNew').value; if(p.length<6){ gateMsg('٦ حروف على الأقل'); return; }
+    this.disabled=true; var self=this;
+    get({action:'supSet', pass:p}).then(function(r){
+      self.disabled=false;
+      if(r && r.ok) return afterLogin(r.token, {name:'المسئول', role:'sup', tab:''});
+      gateMsg(r && r.error==='already_set' ? 'فيه كلمة سر بالفعل، استخدم خانة الدخول.' : 'مش عارف أحفظ، جرّب تاني.');
+    });
+  };
+  $('btnSupLogin').onclick=function(){
+    var p=$('supPass').value; if(!p){ gateMsg('اكتب كلمة السر'); return; }
+    this.disabled=true; var self=this;
+    get({action:'supLogin', pass:p}).then(function(r){
+      self.disabled=false;
+      if(r && r.ok) return afterLogin(r.token, {name:'المسئول', role:'sup', tab:''});
+      var e=(r&&r.error)||'';
+      gateMsg(e==='locked'?'اتقفلت ١٥ دقيقة. جرّب بعد شوية.':'كلمة السر غلط');
+    });
+  };
+  $('btnOpenApp').onclick=function(){
+    var me=ME()||{}; me.role='sup';
+    $('gPend').classList.add('ghide');
+    if($('gTabs')) $('gTabs').classList.remove('ghide');
+    gateClose(); init();
+  };
+}
+
+document.addEventListener('DOMContentLoaded', function(){ bindGate(); init(); });
 })();
 </script>
 </body>
