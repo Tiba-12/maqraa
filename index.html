@@ -287,9 +287,13 @@ svg.diagram{width:100%;height:auto;display:block}
   .statgrid{grid-template-columns:repeat(4,1fr);gap:14px}
   #adminGroups .list,#adminStudents .list,#peopleList,#monthList,#pendList{grid-template-columns:1fr 1fr}
   .chips{flex-wrap:wrap;overflow:visible}
-  .tabbar{position:fixed;left:50%;transform:translateX(-50%);right:auto;bottom:18px;width:min(560px,92vw);
-    border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
-  .savebar{left:50%;transform:translateX(-50%);right:auto;width:min(900px,94vw);bottom:98px}
+  /* شريط تنقّل جانبي على سطح المكتب بدل ما يغطي القائمة */
+  .tabbar{position:fixed;left:20px;right:auto;top:50%;bottom:auto;transform:translateY(-50%);
+    width:104px;flex-direction:column;gap:6px;padding:10px 8px;border:1px solid var(--line);
+    border-radius:18px;box-shadow:var(--shadow);background:var(--surface)}
+  .tabbar button{width:100%;min-height:58px}
+  main{padding-left:146px;padding-bottom:36px}
+  .savebar{left:50%;transform:translateX(-50%);right:auto;width:min(860px,76vw);bottom:22px}
   .savebar .inner{max-width:none}
   .sheet{left:50%;right:auto;top:50%;bottom:auto;width:min(640px,92vw);max-height:86vh;
     border-radius:22px;padding:20px 24px 24px;transform:translate(-50%,-46%);opacity:0;pointer-events:none;
@@ -500,7 +504,7 @@ svg.diagram{width:100%;height:auto;display:block}
 (function(){
 'use strict';
 
-var API   = 'https://script.google.com/macros/s/AKfycbwPWlwQgsUKrwvMErDrhCmP_J7-M9QVErUWhDGj90mLNZQxgqMhpOhMrUnX8sXLnssPkQ/exec';
+var API   = 'https://script.google.com/macros/s/AKfycbxXxK3GhrvB0Zo92TK-2yFwBxB-ApkjfSTxalcw-Y42MHqjlUtsOgpT_bMZwB7k3lQV8w/exec';
 var TOK_KEY = 'mq.tok', ME_KEY = 'mq.me';
 var SHEET_URL = 'https://docs.google.com/spreadsheets/d/14IFM9eWU88enj0_cuqC_Y0Gqjn0lyCl2IUVvUrjF3fc/edit';
 var LS = 'maqraa.v1';
@@ -1359,7 +1363,7 @@ function bindGate(){
   });
   $('btnLogin').onclick=function(){
     var n=$('inName').value.trim(), c=$('inCode').value.trim();
-    if(!n || !c){ gateMsg('اكتب الاسم وكلمة السر'); return; }
+    if(!n){ gateMsg('اكتب اسمك الأول'); return; }
     this.disabled=true; var self=this; gateMsg('بتحقق…');
     get({action:'login', name:n, code:c}).then(function(r){
       self.disabled=false;
