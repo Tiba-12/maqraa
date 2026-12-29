@@ -682,7 +682,9 @@ function buildBase(){
 function renderHeader(){
   var g=S.g;
   $('brandTitle').textContent='مقرأة دار السعادة';
-  $('brandSub').textContent = g ? ((g.label||g.tab)+' · الشيخ '+(g.teacher||'—')) : 'جارٍ التحميل…';
+  var stamp='';
+  if(S.lastSync){ var d=new Date(S.lastSync); stamp=' · اتحدّث من الشيت '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+  $('brandSub').textContent = g ? ((g.label||g.tab)+' · الشيخ '+(g.teacher||'—')+stamp) : 'جارٍ التحميل…';
 }
 
 function renderHero(){
@@ -1638,6 +1640,23 @@ function init(){
     if(S.tab) return loadGroup(S.tab);
     renderHeader();
   }).then(flushQueue);
+
+  // مزامنة تلقائية مع الشيت: كل دقيقة لو الشاشة مفتوحة ومفيش كارت مفتوح
+  setInterval(function(){
+    if(document.hidden) return;
+    if(document.getElementById('scrim') && document.getElementById('scrim').classList.contains('on')) return;
+    if(!S.g || !S.g.tab) return;
+    if((S.queue||[]).length){ flushQueue(); return; }
+    loadGroup(S.g.tab).catch(function(){});
+  }, 60000);
+  window.addEventListener('focus', function(){
+    if(document.hidden || !S.g || !S.g.tab) return;
+    if((S.queue||[]).length){ flushQueue(); return; }
+    loadGroup(S.g.tab).catch(function(){});
+  });
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden && S.g && S.g.tab) loadGroup(S.g.tab).catch(function(){});
+  });
 
   if('serviceWorker' in navigator){
     window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
