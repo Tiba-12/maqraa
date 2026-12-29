@@ -547,7 +547,7 @@ body{background:
 (function(){
 'use strict';
 
-var API   = 'https://script.google.com/macros/s/AKfycbxXxK3GhrvB0Zo92TK-2yFwBxB-ApkjfSTxalcw-Y42MHqjlUtsOgpT_bMZwB7k3lQV8w/exec';
+var API   = 'https://script.google.com/macros/s/AKfycby0WupBVrucyiNdJkxA3_UhWutHqJyt-yTILzuJ97vKdh-wrpgItAEndjar1DUFbzVOww/exec';
 var TOK_KEY = 'mq.tok', ME_KEY = 'mq.me';
 var SHEET_URL = 'https://docs.google.com/spreadsheets/d/14IFM9eWU88enj0_cuqC_Y0Gqjn0lyCl2IUVvUrjF3fc/edit';
 var LS = 'maqraa.v1';
@@ -841,7 +841,9 @@ function renderStudentHistory(name){
     var box=$('f-scores'); if(!box) return;
     var rows=(r&&r.rows)||[];
     box.innerHTML = rows.length ? rows.map(function(h, i){
-      var heard = (h.from||h.to) ? ('من '+esc(h.from||'—')+' إلى '+esc(h.to||'—')) : (h.surah?esc(h.surah):'');
+      var hh = h.hSurah ? ('حفظ: '+esc(h.hSurah)+(h.hFrom||h.hTo?(' · آية '+esc(h.hFrom||'؟')+'–'+esc(h.hTo||'؟')):'')) : '';
+      var mm = h.mSurah ? ('مراجعة: '+esc(h.mSurah)+(h.mFrom||h.mTo?(' · آية '+esc(h.mFrom||'؟')+'–'+esc(h.mTo||'؟')):'')) : '';
+      var heard = [hh, mm].filter(Boolean).join(' — ') || ((h.from||h.to) ? ('من '+esc(h.from||'—')+' إلى '+esc(h.to||'—')) : (h.surah?esc(h.surah):''));
       var prevRow = rows[i+1];
       var d = '';
       if(prevRow && h.total!=null && prevRow.total!=null){
@@ -858,25 +860,40 @@ function renderStudentHistory(name){
   });
 }
 
+var SURAHS = 'الفاتحة,البقرة,آل عمران,النساء,المائدة,الأنعام,الأعراف,الأنفال,التوبة,يونس,هود,يوسف,الرعد,إبراهيم,الحجر,النحل,الإسراء,الكهف,مريم,طه,الأنبياء,الحج,المؤمنون,النور,الفرقان,الشعراء,النمل,القصص,العنكبوت,الروم,لقمان,السجدة,الأحزاب,سبأ,فاطر,يس,الصافات,ص,الزمر,غافر,فصلت,الشورى,الزخرف,الدخان,الجاثية,الأحقاف,محمد,الفتح,الحجرات,ق,الذاريات,الطور,النجم,القمر,الرحمن,الواقعة,الحديد,المجادلة,الحشر,الممتحنة,الصف,الجمعة,المنافقون,التغابن,الطلاق,التحريم,الملك,القلم,الحاقة,المعارج,نوح,الجن,المزمل,المدثر,القيامة,الإنسان,المرسلات,النبأ,النازعات,عبس,التكوير,الانفطار,المطففين,الانشقاق,البروج,الطارق,الأعلى,الغاشية,الفجر,البلد,الشمس,الليل,الضحى,الشرح,التين,العلق,القدر,البينة,الزلزلة,العاديات,القارعة,التكاثر,العصر,الهمزة,الفيل,قريش,الماعون,الكوثر,الكافرون,النصر,المسد,الإخلاص,الفلق,الناس'.split(',');
 var NOTE_CHIPS = ['أحسن من المرة اللي فاتت','زي المرة اللي فاتت','حفظه ثابت','مشاغب','متأخر','مش بيراجع','محتاج مراجعة','ممتاز في السلوك'];
 
 function openStudent(name){
   var g=S.g; if(!g) return;
   var s=(g.students||[]).filter(function(x){ return x.name===name; })[0];
   if(!s) return;
+  var dl='<datalist id="surahList">'+SURAHS.map(function(x){ return '<option value="'+x+'">'; }).join('')+'</datalist>';
   $('sheetBody').innerHTML=
     '<div class="tiny" style="color:var(--green);font-weight:800;letter-spacing:.2px">خد إيه النهاردة؟</div>'+
     '<h3 id="sheetTitle" style="font-size:20px">'+esc(s.name)+'</h3>'+
     '<div class="tiny muted">'+wd(S.date)+' '+dmy(S.date)+' · اتسجل حاضر</div>'+
+    dl+
     '<div class="field"><label for="f-parts">الأجزاء</label><input type="text" id="f-parts" value="'+esc(s.parts||'')+'" placeholder="مثال: جزء عم"></div>'+
-    '<div class="field"><label for="f-surah">السورة الحالية (من الناس حتى)</label><input type="text" id="f-surah" value="'+esc(s.surah||'')+'" placeholder="مثال: عبس"></div>'+
+
+    '<div class="section-title" style="margin:16px 0 6px">الحفظ</div>'+
+    '<div class="field"><label for="f-hsurah">السورة (اختار من القائمة أو اكتبها بإيدك)</label>'+
+      '<input type="text" id="f-hsurah" list="surahList" value="'+esc(s.hSurah||s.surah||'')+'" placeholder="مثال: عبس"></div>'+
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'+
-      '<div class="field"><label for="f-from">سمّع من سورة</label><input type="text" id="f-from" placeholder="مثال: النبأ"></div>'+
-      '<div class="field"><label for="f-to">إلى سورة</label><input type="text" id="f-to" placeholder="مثال: عبس"></div>'+
+      '<div class="field"><label for="f-hfrom">من آية</label><input type="text" inputmode="numeric" id="f-hfrom" value="'+esc(s.hFrom||'')+'" placeholder="١"></div>'+
+      '<div class="field"><label for="f-hto">إلى آية</label><input type="text" inputmode="numeric" id="f-hto" value="'+esc(s.hTo||'')+'" placeholder="٢٠"></div>'+
     '</div>'+
-    stepper('hifz','الحفظ /٦', s.hifz, 6, 0.5)+
-    stepper('att','الحضور /٢', s.att, 2, 0.5)+
+    stepper('hifz','درجة الحفظ /٥', s.hifz, 5, 0.5)+
+
+    '<div class="section-title" style="margin:16px 0 6px">المراجعة</div>'+
+    '<div class="field"><label for="f-msurah">السورة</label>'+
+      '<input type="text" id="f-msurah" list="surahList" value="'+esc(s.mSurah||'')+'" placeholder="مثال: النبأ"></div>'+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'+
+      '<div class="field"><label for="f-mfrom">من آية</label><input type="text" inputmode="numeric" id="f-mfrom" value="'+esc(s.mFrom||'')+'" placeholder="١"></div>'+
+      '<div class="field"><label for="f-mto">إلى آية</label><input type="text" inputmode="numeric" id="f-mto" value="'+esc(s.mTo||'')+'" placeholder="٤٠"></div>'+
+    '</div>'+
+    stepper('murajaa','درجة المراجعة /٣', s.murajaa, 3, 0.5)+
     stepper('suluk','السلوك /٢', s.suluk, 2, 0.5)+
+
     '<div class="totalbox"><div><div class="tiny" style="color:var(--muted)">الإجمالي /١٠</div><b id="f-total">—</b></div>'+
       '<div style="text-align:end"><div class="tiny" style="color:var(--muted)">التقدير</div><span class="badge g2" id="f-grade">—</span></div></div>'+
     '<div class="field"><label for="f-notes">ملاحظات (مطلوب)</label>'+
@@ -886,7 +903,6 @@ function openStudent(name){
     (isSup()?'<button class="linkbtn" id="f-move">نقل الطالب لمجموعة تانية</button>':'')+
     '<button class="linkbtn" id="f-stage">طلب تغيير مرحلة</button>'+
     '<button class="linkbtn" id="f-note">ملاحظة للمسئول</button>'+
-
     '<div class="section-title" style="margin:20px 0 8px">سجل الطالب</div>'+
     '<div id="f-hist"><div class="tiny muted">جارٍ التحميل…</div></div>'+
     '<button class="btn wide" id="f-cancel" style="margin-top:10px">إغلاق</button>';
@@ -895,11 +911,11 @@ function openStudent(name){
 
   function vals(){
     return { hifz:parseFloat($('st-hifz').getAttribute('data-v'))||0,
-             att:parseFloat($('st-att').getAttribute('data-v'))||0,
+             murajaa:parseFloat($('st-murajaa').getAttribute('data-v'))||0,
              suluk:parseFloat($('st-suluk').getAttribute('data-v'))||0 };
   }
   function upd(){
-    var v=vals(), tot=Math.round((v.hifz+v.att+v.suluk)*10)/10, gr=gradeOf(tot);
+    var v=vals(), tot=Math.round((v.hifz+v.murajaa+v.suluk)*10)/10, gr=gradeOf(tot);
     $('f-total').textContent = num(tot);
     var b=$('f-grade'); b.textContent = gr||'—'; b.className='badge '+gradeClass(gr);
   }
@@ -934,9 +950,10 @@ function openStudent(name){
   $('f-save').addEventListener('click', function(){
     var v=vals();
     if(!$('f-notes').value.trim()){ toast('اكتب ملاحظة للطالب الأول', 2600); $('f-notes').focus(); return; }
-    var entry={ name:s.name, parts:$('f-parts').value.trim(), surah:$('f-surah').value.trim(),
-                from:$('f-from').value.trim(), to:$('f-to').value.trim(),
-                hifz:v.hifz, att:v.att, suluk:v.suluk, notes:$('f-notes').value.trim() };
+    var entry={ name:s.name, parts:$('f-parts').value.trim(),
+                hSurah:$('f-hsurah').value.trim(), hFrom:$('f-hfrom').value.trim(), hTo:$('f-hto').value.trim(),
+                mSurah:$('f-msurah').value.trim(), mFrom:$('f-mfrom').value.trim(), mTo:$('f-mto').value.trim(),
+                hifz:v.hifz, murajaa:v.murajaa, suluk:v.suluk, notes:$('f-notes').value.trim() };
     var btn=this; btn.disabled=true; btn.innerHTML='<span class="spin"></span> جارٍ الحفظ…';
     var prevVals={name:s.name, prev:{parts:s.parts, surah:s.surah, hifz:s.hifz, att:s.att, suluk:s.suluk, total:s.total, grade:s.grade, notes:s.notes}};
     var payload={action:'progress', tab:S.g.tab, teacher:S.teacher, date:S.date, entries:[entry]};
