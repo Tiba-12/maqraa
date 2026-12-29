@@ -348,6 +348,20 @@ body{background:
 .gtabs{border-radius:16px}
 .gbtn{border-radius:16px;background:linear-gradient(180deg,var(--green2),var(--green));box-shadow:0 10px 22px rgba(15,107,76,.28)}
 .glogo{background:linear-gradient(180deg,#EAF6EF,#DCEFE5)}
+.tscroll{overflow-x:auto;border-radius:14px;border:1px solid var(--line);background:#fff}
+.ftable{border-collapse:collapse;width:100%;font-size:12.5px;min-width:620px}
+.ftable th,.ftable td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:center;white-space:nowrap}
+.ftable th{background:var(--green-soft,#EAF6EF);color:var(--green);font-weight:800;font-size:11.5px}
+.ftable td.nmc{text-align:start;font-weight:700}
+.ftable td.ntc{text-align:start;max-width:180px;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;color:var(--muted)}
+.ftable tr.fr-g1 td{background:#EAF7EE}
+.ftable tr.fr-g2 td{background:#FFF7E6}
+.ftable tr.fr-g3 td{background:#FDECEC}
+.ftable td.ac-g1{color:#0E6B4E;font-weight:800}
+.ftable td.ac-g3{color:#B42318;font-weight:800}
+.ftable td.ac-g2{color:#B54708;font-weight:800}
+.fhead{margin:4px 2px 8px}
+.ftitle{font-weight:900;font-size:14px;color:var(--green)}
 .tabbar{border-radius:22px}
 .tabbar button[aria-selected="true"]{transform:translateY(-1px)}
 </style>
@@ -389,9 +403,8 @@ body{background:
   </section>
 
   <section id="view-follow" class="hide">
-    <div class="section-title">متابعة الحفظ والدرجات</div>
-    <div class="card"><div class="list" id="followList"></div></div>
-    <p class="small muted" style="margin:12px 4px 0">اضغط على أي طالب لتسجيل الحفظ والسورة والسلوك والملاحظات.</p>
+    <div class="section-title">كشف المتابعة</div>
+    <div id="followList"></div>
   </section>
 
   <section id="view-sched" class="hide">
@@ -754,19 +767,49 @@ function gradeClass(g){
   return 'g2';
 }
 
+function followCols(){
+  return [
+    {k:'hifz', label:'الحفظ /٦'},
+    {k:'att',  label:'الحضور /٢'},
+    {k:'suluk',label:'السلوك /٢'}
+  ];
+}
+
 function renderFollow(){
   var g=S.g; if(!g) return;
+  var cols=followCols();
   var list=(g.students||[]).slice().sort(function(a,b){ return (b.total||0)-(a.total||0); });
-  $('followList').innerHTML = list.map(function(s){
-    var pct=Math.max(0,Math.min(100, ((s.total||0)/10)*100));
-    return '<button class="frow" data-name="'+esc(s.name)+'">'+
-      '<div class="nm"><b>'+esc(s.name)+'</b><div class="tiny muted">'+esc(s.parts||'')+(s.surah?' · '+esc(s.surah):'')+'</div>'+
-      '<div class="bar"><i style="width:'+pct+'%"></i></div></div>'+
-      '<span class="badge '+gradeClass(s.grade)+'">'+esc(s.grade||'—')+'</span>'+
-      '<span class="score">'+num(s.total)+'</span></button>';
-  }).join('') || '<div class="muted small">لا يوجد طلاب.</div>';
-  Array.prototype.forEach.call($('followList').querySelectorAll('.frow'), function(b){
-    b.addEventListener('click', function(){ openStudent(b.getAttribute('data-name')); });
+  function rowCls(t){ if(t==null||t==='') return ''; if(t>=8) return 'fr-g1'; if(t>=5) return 'fr-g2'; return 'fr-g3'; }
+  var head='<tr><th>م</th><th>الاسم</th><th>الأجزاء</th><th>السورة الحالية</th>'+
+    cols.map(function(c){ return '<th>'+c.label+'</th>'; }).join('')+
+    '<th>الإجمالي /١٠</th><th>التقدير</th><th>ملاحظات</th></tr>';
+  var body=list.map(function(st,i){
+    return '<tr class="'+rowCls(st.total)+'" data-name="'+esc(st.name)+'">'+
+      '<td>'+(i+1)+'</td><td class="nmc">'+esc(st.name)+'</td><td>'+esc(st.parts||'')+'</td><td>'+esc(st.surah||'')+'</td>'+
+      cols.map(function(c){ var v=st[c.k]; return '<td>'+(v==null||v===''?'':num(v))+'</td>'; }).join('')+
+      '<td><b>'+num(st.total)+'</b></td><td><span class="badge '+gradeClass(st.grade)+'">'+esc(st.grade||'—')+'</span></td>'+
+      '<td class="ntc">'+esc(st.notes||'')+'</td></tr>';
+  }).join('');
+  var dates=(g.dates||[]).slice();
+  var attHead='<tr><th>م</th><th>الاسم</th>'+dates.map(function(d){ return '<th>'+wd(d.iso)+'<br><small>'+dmy(d.iso)+'</small></th>'; }).join('')+'</tr>';
+  var attBody=(g.attStudents||[]).map(function(a,i){
+    var codes=a.codes||{};
+    return '<tr><td>'+(i+1)+'</td><td class="nmc">'+esc(a.name)+'</td>'+dates.map(function(d){
+      var c=codes[d.iso]||'';
+      var mark=c==='ح'?'✓':(c==='غ'?'✗':(c==='ب'?'ع':''));
+      var cls=c==='ح'?'ac-g1':(c==='غ'?'ac-g3':(c==='ب'?'ac-g2':''));
+      return '<td class="'+cls+'">'+mark+'</td>';
+    }).join('')+'</tr>';
+  }).join('');
+  $('followList').innerHTML =
+    '<div class="fhead"><div class="ftitle">مقرأة دار السعادة — كشف متابعة الحفظ والدرجات والمواظبة</div>'+
+      '<div class="tiny muted">'+esc(g.label||g.tab)+' · الشيخ '+esc(g.teacher||'—')+' · '+dmy(S.date)+'</div></div>'+
+    '<div class="tscroll"><table class="ftable"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'+
+    '<div class="fhead" style="margin-top:18px"><div class="ftitle">كشف الحضور والغياب</div></div>'+
+    '<div class="tscroll"><table class="ftable"><thead>'+attHead+'</thead><tbody>'+attBody+'</tbody></table></div>'+
+    '<p class="tiny muted" style="margin:10px 4px 0">✓ حاضر · ✗ غائب · ع بعذر — نفس رموز الشيت. اضغط على أي طالب لتسجيل التسميع.</p>';
+  Array.prototype.forEach.call($('followList').querySelectorAll('tr[data-name]'), function(tr){
+    tr.addEventListener('click', function(){ openStudent(tr.getAttribute('data-name')); });
   });
 }
 
@@ -870,8 +913,7 @@ function renderStudentHistory(name){
                '<span class="tiny">المرة دي: <b>'+num(a)+'</b> · اللي فاتت: '+num(b)+' '+tag+'</span></div>';
       }
       var grades = cmp('الإجمالي', h.total, p.total, 10) +
-                   cmp('الحفظ', h.hifz, p.hifz, 5) +
-                   cmp('المراجعة', h.murajaa, p.murajaa, 3) +
+                   cmp('الحفظ', h.hifz, p.hifz, 6) +
                    cmp('السلوك', h.suluk, p.suluk, 2);
       return '<div class="card" style="padding:10px;margin-bottom:8px">'+
              '<div class="kv" style="padding:0 0 4px"><span><b>'+esc(h.date||h.ts)+'</b></span>'+
@@ -906,7 +948,7 @@ function openStudent(name){
       '<div class="field"><label for="f-hfrom">من آية</label><input type="text" inputmode="numeric" id="f-hfrom" value="'+esc(s.hFrom||'')+'" placeholder="١"></div>'+
       '<div class="field"><label for="f-hto">إلى آية</label><input type="text" inputmode="numeric" id="f-hto" value="'+esc(s.hTo||'')+'" placeholder="٢٠"></div>'+
     '</div>'+
-    stepper('hifz','درجة الحفظ /٥', s.hifz, 5, 0.5)+
+    stepper('hifz','درجة الحفظ /٦', s.hifz, 6, 0.5)+
 
     '<div class="section-title" style="margin:16px 0 6px">المراجعة</div>'+
     '<div class="field"><label for="f-msurah">السورة</label>'+
@@ -915,8 +957,8 @@ function openStudent(name){
       '<div class="field"><label for="f-mfrom">من آية</label><input type="text" inputmode="numeric" id="f-mfrom" value="'+esc(s.mFrom||'')+'" placeholder="١"></div>'+
       '<div class="field"><label for="f-mto">إلى آية</label><input type="text" inputmode="numeric" id="f-mto" value="'+esc(s.mTo||'')+'" placeholder="٤٠"></div>'+
     '</div>'+
-    stepper('murajaa','درجة المراجعة /٣', s.murajaa, 3, 0.5)+
     stepper('suluk','السلوك /٢', s.suluk, 2, 0.5)+
+    '<div class="tiny muted" id="f-attline" style="margin-top:6px"></div>'+
 
     '<div class="totalbox"><div><div class="tiny" style="color:var(--muted)">الإجمالي /١٠</div><b id="f-total">—</b><div class="tiny muted" id="f-calc"></div></div>'+
       '<div style="text-align:end"><div class="tiny" style="color:var(--muted)">التقدير</div><span class="badge g2" id="f-grade">—</span></div></div>'+
@@ -939,13 +981,25 @@ function openStudent(name){
   openSheet();
   renderStudentHistory(s.name);
 
+  function attScore(){
+    var c = (S.marks && S.marks[s.name]) || (S.base && S.base[s.name]) || '';
+    if(!c){
+      var at=(S.g.attStudents||[]).filter(function(x){ return x.name===s.name; })[0];
+      c = (at && at.codes) ? (at.codes[S.date]||'') : '';
+    }
+    if(c==='ح') return {v:2, t:'حاضر'};
+    if(c==='ب') return {v:1, t:'بعذر'};
+    if(c==='غ') return {v:0, t:'غائب'};
+    return {v:2, t:'حاضر (افتراضي)'};
+  }
   function vals(){
     return { hifz:parseFloat($('st-hifz').getAttribute('data-v'))||0,
-             murajaa:parseFloat($('st-murajaa').getAttribute('data-v'))||0,
+             att:attScore().v,
              suluk:parseFloat($('st-suluk').getAttribute('data-v'))||0 };
   }
   function upd(){
-    var v=vals(), tot=Math.round((v.hifz+v.murajaa+v.suluk)*10)/10, gr=gradeOf(tot);
+    var v=vals(), tot=Math.round((v.hifz+v.att+v.suluk)*10)/10, gr=gradeOf(tot);
+    if($('f-attline')) $('f-attline').textContent = 'الحضور: '+num(v.att)+' /٢ ('+attScore().t+')';
     var ot=($('f-ototal')?($('f-ototal').value||'').trim():''), og=($('f-ograde')?($('f-ograde').value||'').trim():'');
     $('f-total').textContent = ot!=='' ? ot : num(tot);
     $('f-calc').textContent = (ot!==''||og!=='') ? ('المحسوب: '+num(tot)+(gr?' · '+gr:'')) : '';
@@ -996,10 +1050,10 @@ function openStudent(name){
     var entry={ name:s.name, parts:$('f-parts').value.trim(),
                 hSurah:$('f-hsurah').value.trim(), hFrom:$('f-hfrom').value.trim(), hTo:$('f-hto').value.trim(),
                 mSurah:$('f-msurah').value.trim(), mFrom:$('f-mfrom').value.trim(), mTo:$('f-mto').value.trim(),
-                hifz:v.hifz, murajaa:v.murajaa, suluk:v.suluk, notes:$('f-notes').value.trim(),
+                hifz:v.hifz, att:v.att, suluk:v.suluk, notes:$('f-notes').value.trim(),
                 total:(function(){ var x=($('f-ototal').value||'').trim(); var n=parseFloat(x); return (x!=='' && !isNaN(n))?n:''; })(),
                 grade:($('f-ograde').value||'').trim() };
-    var sum=Math.round((v.hifz+v.murajaa+v.suluk)*10)/10;
+    var sum=Math.round((v.hifz+v.att+v.suluk)*10)/10;
     if(entry.total!=='' && Math.abs(entry.total-sum)>0.001){
       if(confirm('الإجمالي اللي كتبته ('+entry.total+') مش مطابق لمجموع الدرجات ('+num(sum)+').\nأستخدم المجموع؟')){
         entry.total=sum; if(!entry.grade) entry.grade=gradeOf(sum);
@@ -1352,7 +1406,7 @@ function init(){
       Object.keys(localStorage).forEach(function(k){ if(k.indexOf(LS+'.g.')===0) localStorage.removeItem(k); });
     }catch(e){}
     S.marks={}; S.base={}; S.queue=[]; S.g=null; S.all=null;
-    location.reload();
+    location.replace('./index.html');
   });
   $('btnCopy').addEventListener('click', function(){
     var url=location.href.split('#')[0];
