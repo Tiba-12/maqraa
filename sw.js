@@ -1,5 +1,5 @@
 /* مقرأة دار السعادة — service worker */
-const CACHE = 'maqraa-v2';
+const CACHE = 'maqraa-v6';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
