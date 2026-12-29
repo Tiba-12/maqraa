@@ -275,6 +275,34 @@ svg.diagram{width:100%;height:auto;display:block}
   font:inherit;font-size:14px;font-weight:700;color:var(--green);cursor:pointer;margin-top:10px}
 .warnbox{background:var(--gold-soft);border:1px solid #E3CFA6;border-radius:12px;padding:11px 12px;font-size:13px;
   color:#5b4415;margin-top:10px}
+
+/* ================= سطح المكتب ================= */
+@media (min-width:900px){
+  body{font-size:15px}
+  main{max-width:1180px;padding:26px 26px 104px}
+  .hero{padding:22px 24px}
+  .hero .d{font-size:30px}
+  .list{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+  .list .frow{padding:13px 4px}
+  .statgrid{grid-template-columns:repeat(4,1fr);gap:14px}
+  #adminGroups .list,#adminStudents .list,#peopleList,#monthList,#pendList{grid-template-columns:1fr 1fr}
+  .chips{flex-wrap:wrap;overflow:visible}
+  .tabbar{position:fixed;left:50%;transform:translateX(-50%);right:auto;bottom:18px;width:min(560px,92vw);
+    border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
+  .savebar{left:50%;transform:translateX(-50%);right:auto;width:min(900px,94vw);bottom:98px}
+  .savebar .inner{max-width:none}
+  .sheet{left:50%;right:auto;top:50%;bottom:auto;width:min(640px,92vw);max-height:86vh;
+    border-radius:22px;padding:20px 24px 24px;transform:translate(-50%,-46%);opacity:0;pointer-events:none;
+    transition:transform .24s ease,opacity .24s ease;box-shadow:0 24px 60px rgba(0,0,0,.28)}
+  .sheet.on{transform:translate(-50%,-50%);opacity:1;pointer-events:auto}
+  .sheet .grab{display:none}
+  .gcard{max-width:480px;padding:30px 28px 24px}
+  .searchbox{max-width:420px}
+  .section-title{font-size:15px;margin-top:22px}
+  #attList .frow b{font-size:16px}
+  .field textarea{min-height:110px}
+}
+@media (min-width:1400px){ main{max-width:1320px} }
 </style>
 </head>
 <body>
@@ -447,9 +475,9 @@ svg.diagram{width:100%;height:auto;display:block}
     </div>
 
     <div id="gSetup" class="ghide">
-      <p class="gsub" style="margin-bottom:12px" id="gSetupHint">أول دخول ليك: هنبعت كود على الإيميل المسجل عند المسئول، تحدده وتختار كلمة السر بتاعتك.</p>
-      <button class="gbtn" id="btnSendCode">ابعت الكود على إيميلي</button>
-      <div id="gSetupFields" class="ghide" style="margin-top:12px">
+      <p class="gsub" style="margin-bottom:12px" id="gSetupHint">أول دخول ليك: بنبعت كود ٦ أرقام على إيميلك، وتلاقيه كمان في الشيت (تاب «المسموح لهم» ← عمود «كود مؤقت»).</p>
+      
+      <div id="gSetupFields" style="margin-top:12px">
         <label class="gf"><span>الكود اللي وصلك</span><input id="suCode" inputmode="numeric" placeholder="٦ أرقام"></label>
         <label class="gf"><span>اختار كلمة السر</span><input id="suPass" type="password" placeholder="٦ حروف على الأقل"></label>
         <button class="gbtn" id="btnFinishSetup">تم، ادخل</button>
@@ -472,7 +500,7 @@ svg.diagram{width:100%;height:auto;display:block}
 (function(){
 'use strict';
 
-var API   = 'https://script.google.com/macros/s/AKfycbwfdr15EN4E-Yij23hwYouhrPr2dQHgDIkr5ndI5DZm6EwU6gtuGnbtkNWx0Y0pkUWStw/exec';
+var API   = 'https://script.google.com/macros/s/AKfycbwPWlwQgsUKrwvMErDrhCmP_J7-M9QVErUWhDGj90mLNZQxgqMhpOhMrUnX8sXLnssPkQ/exec';
 var TOK_KEY = 'mq.tok', ME_KEY = 'mq.me';
 var SHEET_URL = 'https://docs.google.com/spreadsheets/d/14IFM9eWU88enj0_cuqC_Y0Gqjn0lyCl2IUVvUrjF3fc/edit';
 var LS = 'maqraa.v1';
@@ -1331,7 +1359,7 @@ function bindGate(){
   });
   $('btnLogin').onclick=function(){
     var n=$('inName').value.trim(), c=$('inCode').value.trim();
-    if(!n || !c){ gateMsg('اكتب الاسم وكلمة السر'); return; }
+    if(!n){ gateMsg('اكتب اسمك الأول'); return; }
     this.disabled=true; var self=this; gateMsg('بتحقق…');
     get({action:'login', name:n, code:c}).then(function(r){
       self.disabled=false;
@@ -1362,13 +1390,13 @@ function bindGate(){
       else gateMsg('مش عارف أبعت الطلب، جرّب تاني.');
     }).catch(function(){ self.disabled=false; gateMsg('مفيش نت، جرّب تاني.'); });
   };
-  $('btnSendCode').onclick=function(){
+  if($('btnSendCode')) $('btnSendCode').onclick=function(){
     var n=$('inName').value.trim();
     if(!n){ gateMsg('اكتب اسمك الأول في خانة الاسم'); return; }
     this.disabled=true; var self=this;
     get({action:'startSetup', name:n}).then(function(r){
       self.disabled=false;
-      if(r && r.ok){ $('gSetupFields').classList.remove('ghide'); gateMsg('بعتنا الكود على إيميل المسئول ✓', true); }
+      if(r && r.ok){ $('gSetupFields').classList.remove('ghide'); gateMsg('الكود جاهز — شوف إيميلك أو الشيت (المسموح لهم ← كود مؤقت) ✓', true); }
       else if(r && r.error==='has_pass') gateMsg('حسابك فيه كلمة سر بالفعل — استخدم تاب «دخول».');
       else gateMsg('مش عارف أبعت الكود، جرّب تاني.');
     }).catch(function(){ self.disabled=false; gateMsg('مفيش نت، جرّب تاني.'); });
