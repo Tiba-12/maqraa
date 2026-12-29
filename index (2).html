@@ -262,6 +262,19 @@ svg.diagram{width:100%;height:auto;display:block}
 .prow button{flex:1;border:0;border-radius:11px;padding:10px;font:inherit;font-weight:800;font-size:13px;cursor:pointer}
 .pok{background:var(--green);color:#fff}
 .pno{background:var(--red-soft);color:var(--red)}
+
+/* ===== شريط التراجع ===== */
+#undobar{position:fixed;left:14px;right:14px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:9000;
+  display:none;align-items:center;gap:10px;background:#16241D;color:#fff;padding:12px 14px;border-radius:14px;
+  box-shadow:0 10px 30px rgba(0,0,0,.28);font-size:14px}
+#undobar.on{display:flex}
+#undobar span{flex:1}
+#undobar button{border:0;border-radius:10px;padding:9px 14px;font:inherit;font-weight:800;font-size:13px;
+  background:var(--gold);color:#241a05;cursor:pointer}
+.linkbtn{background:transparent;border:1px dashed var(--line);border-radius:12px;padding:11px;width:100%;
+  font:inherit;font-size:14px;font-weight:700;color:var(--green);cursor:pointer;margin-top:10px}
+.warnbox{background:var(--gold-soft);border:1px solid #E3CFA6;border-radius:12px;padding:11px 12px;font-size:13px;
+  color:#5b4415;margin-top:10px}
 </style>
 </head>
 <body>
@@ -297,6 +310,7 @@ svg.diagram{width:100%;height:auto;display:block}
     <div class="section-title">الطلاب</div>
     <div class="card"><div class="list" id="attList"></div></div>
     <p class="tiny muted" style="margin:10px 4px 0">ح = حاضر · غ = غائب · ب = غائب بعذر — نفس رموز الشيت.</p>
+    <button class="linkbtn" id="btnAddStudent">+ ضيف طالب جديد للمجموعة</button>
   </section>
 
   <section id="view-follow" class="hide">
@@ -358,6 +372,7 @@ svg.diagram{width:100%;height:auto;display:block}
       <div class="kv"><span>الوضع</span><span class="v" id="setTheme">تلقائي</span></div>
       <button class="btn wide" id="btnInstall" style="margin-top:12px">تثبيت التطبيق على الشاشة</button>
       <button class="btn wide" id="btnCopy" style="margin-top:10px">نسخ لينك التطبيق</button>
+      <button class="btn wide" id="btnLogout" style="margin-top:10px;color:var(--red)">تسجيل خروج</button>
       <p class="tiny muted" style="margin:12px 0 0" id="aboutText">
         كل تسجيل في التطبيق يوصل لشيت «شيت_مقرأة_الرحمن_متابعة» في جوجل: الحضور في كشف الحضور والغياب،
         والحفظ والسلوك في كشف المتابعة، وكل عملية تتسجل باسم الشيخ اللي عملها في تبويب «سجل التطبيق».
@@ -407,7 +422,6 @@ svg.diagram{width:100%;height:auto;display:block}
     <div class="gtabs" id="gTabs">
       <button data-g="in" class="on">دخول</button>
       <button data-g="req">طلب دخول</button>
-      <button data-g="sup">المسئول</button>
     </div>
 
     <div id="gIn">
@@ -423,14 +437,13 @@ svg.diagram{width:100%;height:auto;display:block}
       <button class="gbtn" id="btnReq">ابعت طلب الدخول</button>
     </div>
 
-    <div id="gSup" class="ghide">
-      <div id="gSupSetup" class="ghide">
-        <label class="gf"><span>أول مرة: اختار كلمة سر المسئول</span><input id="supNew" type="password" placeholder="٦ حروف على الأقل"></label>
-        <button class="gbtn" id="btnSupSet">حفظ كلمة السر</button>
-      </div>
-      <div id="gSupLogin">
-        <label class="gf"><span>كلمة سر المسئول</span><input id="supPass" type="password" placeholder="••••••"></label>
-        <button class="gbtn" id="btnSupLogin">دخول المسئول</button>
+    <div id="gSetup" class="ghide">
+      <p class="gsub" style="margin-bottom:12px">أول دخول ليك: هنبعت كود على إيميلك، تحدده وتختار كلمة السر بتاعتك.</p>
+      <button class="gbtn" id="btnSendCode">ابعت الكود على إيميلي</button>
+      <div id="gSetupFields" class="ghide" style="margin-top:12px">
+        <label class="gf"><span>الكود اللي وصلك</span><input id="suCode" inputmode="numeric" placeholder="٦ أرقام"></label>
+        <label class="gf"><span>اختار كلمة السر</span><input id="suPass" type="password" placeholder="٦ حروف على الأقل"></label>
+        <button class="gbtn" id="btnFinishSetup">تم، ادخل</button>
       </div>
     </div>
 
@@ -443,13 +456,14 @@ svg.diagram{width:100%;height:auto;display:block}
     <div class="gmsg" id="gMsg"></div>
   </div>
 </div>
+<div id="undobar"><span id="undoMsg"></span><button id="undoBtn">تراجع</button></div>
 <div class="toast" id="toast"></div>
 
 <script>
 (function(){
 'use strict';
 
-var API   = 'https://script.google.com/macros/s/AKfycbyvy9dKaUWa_Cf8VnQhTePwERSjOIE3Hz_M1xdI4dNoQBnOAtzEpDYsPb6HeT_ZGBGFeA/exec';
+var API   = 'https://script.google.com/macros/s/AKfycbyvhrycNrTaFdavYz3T-HHGY3TxgwgAbI7x3k4F5GqWA5Fn-0gtIcqcJYLl8BI8ckbpGQ/exec';
 var TOK_KEY = 'mq.tok', ME_KEY = 'mq.me';
 var SHEET_URL = 'https://docs.google.com/spreadsheets/d/14IFM9eWU88enj0_cuqC_Y0Gqjn0lyCl2IUVvUrjF3fc/edit';
 var LS = 'maqraa.v1';
@@ -742,10 +756,18 @@ function renderStudentHistory(name){
   get({action:'history', tab:g.tab, name:name}).then(function(r){
     var box=$('f-scores'); if(!box) return;
     var rows=(r&&r.rows)||[];
-    box.innerHTML = rows.length ? rows.map(function(h){
+    box.innerHTML = rows.length ? rows.map(function(h, i){
       var heard = (h.from||h.to) ? ('من '+esc(h.from||'—')+' إلى '+esc(h.to||'—')) : (h.surah?esc(h.surah):'');
+      var prevRow = rows[i+1];
+      var d = '';
+      if(prevRow && h.total!=null && prevRow.total!=null){
+        var diff = Math.round((h.total-prevRow.total)*10)/10;
+        if(diff>0) d=' <span class="badge g1">▲ '+num(diff)+'</span>';
+        else if(diff<0) d=' <span class="badge g3">▼ '+num(Math.abs(diff))+'</span>';
+        else d=' <span class="badge g2">=</span>';
+      }
       return '<div class="kv"><span>'+esc(h.date||h.ts)+(heard?'<div class="tiny muted">'+heard+'</div>':'')+'</span>'+
-             '<span>'+num(h.total)+' <span class="badge '+gradeClass(h.grade)+'">'+esc(h.grade||'—')+'</span></span></div>';
+             '<span>'+num(h.total)+d+' <span class="badge '+gradeClass(h.grade)+'">'+esc(h.grade||'—')+'</span></span></div>';
     }).join('') : '<div class="tiny muted">لسه مفيش تسميع متسجل من التطبيق — أول حفظ هيظهر هنا.</div>';
   }).catch(function(){
     var box=$('f-scores'); if(box) box.innerHTML='<div class="tiny muted">مش قادر أحمّل السجل دلوقتي.</div>';
@@ -777,6 +799,10 @@ function openStudent(name){
       '<div class="chips" id="f-chips" style="margin-bottom:8px">'+NOTE_CHIPS.map(function(t){ return '<button type="button" class="chip" data-chip="'+esc(t)+'">'+esc(t)+'</button>'; }).join('')+'</div>'+
       '<textarea id="f-notes" placeholder="اكتب ملاحظة أو دوس على واحد من اللي فوق"></textarea></div>'+
     '<button class="btn primary wide" id="f-save" style="margin-top:16px">حفظ في الشيت</button>'+
+    (isSup()?'<button class="linkbtn" id="f-move">نقل الطالب لمجموعة تانية</button>':'')+
+    '<button class="linkbtn" id="f-stage">طلب تغيير مرحلة</button>'+
+    '<button class="linkbtn" id="f-note">ملاحظة للمسئول</button>'+
+
     '<div class="section-title" style="margin:20px 0 8px">سجل الطالب</div>'+
     '<div id="f-hist"><div class="tiny muted">جارٍ التحميل…</div></div>'+
     '<button class="btn wide" id="f-cancel" style="margin-top:10px">إغلاق</button>';
@@ -818,6 +844,9 @@ function openStudent(name){
     });
   });
   $('f-cancel').addEventListener('click', closeSheet);
+  if($('f-stage')) $('f-stage').addEventListener('click', function(){ sheetStage(s.name); });
+  if($('f-note')) $('f-note').addEventListener('click', function(){ sheetNote(); });
+  if($('f-move')) $('f-move').addEventListener('click', function(){ sheetTransfer(s.name, S.g.tab); });
   $('f-save').addEventListener('click', function(){
     var v=vals();
     if(!$('f-notes').value.trim()){ toast('اكتب ملاحظة للطالب الأول', 2600); $('f-notes').focus(); return; }
@@ -825,6 +854,7 @@ function openStudent(name){
                 from:$('f-from').value.trim(), to:$('f-to').value.trim(),
                 hifz:v.hifz, att:v.att, suluk:v.suluk, notes:$('f-notes').value.trim() };
     var btn=this; btn.disabled=true; btn.innerHTML='<span class="spin"></span> جارٍ الحفظ…';
+    var prevVals={name:s.name, prev:{parts:s.parts, surah:s.surah, hifz:s.hifz, att:s.att, suluk:s.suluk, total:s.total, grade:s.grade, notes:s.notes}};
     var payload={action:'progress', tab:S.g.tab, teacher:S.teacher, date:S.date, entries:[entry]};
     var mark=(S.marks[s.name]||''), markChanged = mark!==(S.base[s.name]||'');
     var attPayload = markChanged ? {action:'attendance', tab:S.g.tab, teacher:S.teacher, date:S.date,
@@ -836,6 +866,9 @@ function openStudent(name){
       if(bad.length) throw new Error('error');
       if(attPayload) S.base[s.name]=mark;
       toast('تم الحفظ في الشيت ✓'); closeSheet(); loadGroup(S.g.tab);
+      showUndo('اتحفظ تسجيل '+s.name, function(){
+        return post({action:'undoProgress', tab:S.g.tab, teacher:S.teacher, entries:[prevVals]});
+      });
     }).catch(function(){
       S.queue.push(payload); if(attPayload) S.queue.push(attPayload); save();
       toast('مفيش اتصال — اتسجّل هنا وهيبعت لما النت يرجع', 3200);
@@ -871,11 +904,15 @@ function saveAttendance(){
     .map(function(n){ return {name:n, code:S.marks[n]||''}; });
   if(!entries.length) return;
   var payload={action:'attendance', tab:S.g.tab, teacher:S.teacher, date:S.date, entries:entries};
+  var prev=entries.map(function(e){ return {name:e.name, prev:(S.base[e.name]||'')}; });
   var btn=$('btnSave'); btn.disabled=true; btn.innerHTML='<span class="spin"></span> جارٍ الحفظ…';
   post(payload).then(function(r){
     if(r && r.ok){
       entries.forEach(function(e){ S.base[e.name]=e.code; });
       toast('تم حفظ '+r.written+' طالب في الشيت ✓');
+      showUndo('اتحفظ حضور '+r.written+' طالب', function(){
+        return post({action:'undoAttendance', tab:S.g.tab, teacher:S.teacher, date:S.date, entries:prev});
+      });
       renderAll(); loadGroup(S.g.tab);
     } else throw new Error((r&&r.error)||'error');
   }).catch(function(){
@@ -1088,6 +1125,10 @@ function init(){
     loadAllGroups().then(renderAdmin);
   });
   $('btnAdminBack').addEventListener('click', function(){ setView('att'); });
+  if($('btnAddStudent')) $('btnAddStudent').addEventListener('click', function(){
+    if(!S.g){ toast('اختار المجموعة الأول'); return; }
+    sheetAddStudent();
+  });
   $('adminSearch').addEventListener('input', renderAdminStudents);
   $('btnExport').addEventListener('click', exportCSV);
   $('btnGroup').addEventListener('click', openGroups);
@@ -1095,6 +1136,17 @@ function init(){
   $('btnSave').addEventListener('click', saveAttendance);
   $('btnRefresh').addEventListener('click', function(){
     loadGroups(true).then(function(){ return loadGroup(S.tab); }).then(function(){ toast('تم التحديث من الشيت ✓'); });
+  });
+  if($('btnLogout')) $('btnLogout').addEventListener('click', function(){
+    var me=ME()||{};
+    if(!confirm('تسجيل الخروج؟ هتحتاج تدخل تاني بكلمة السر.')) return;
+    try{
+      clearSession();
+      localStorage.removeItem(LS); localStorage.removeItem(LS+'.groups');
+      Object.keys(localStorage).forEach(function(k){ if(k.indexOf(LS+'.g.')===0) localStorage.removeItem(k); });
+    }catch(e){}
+    S.marks={}; S.base={}; S.queue=[]; S.g=null; S.all=null;
+    location.reload();
   });
   $('btnCopy').addEventListener('click', function(){
     var url=location.href.split('#')[0];
@@ -1109,6 +1161,14 @@ function init(){
   $('scrim').addEventListener('click', closeSheet);
   window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); window.__installPrompt=e; });
   window.addEventListener('online', flushQueue);
+  window.addEventListener('focus', function(){
+    if(!TK()) return;
+    get({action:'me'}).then(function(r){
+      if(!r || !r.ok) return;
+      var cur=ME()||{};
+      if((r.role||'') !== (cur.role||'')){ setSession(TK(), {name:r.name, role:r.role, tab:r.tab}); location.reload(); }
+    }).catch(function(){});
+  });
   if(window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
   if(isSup()){ setView('admin'); }
@@ -1151,9 +1211,7 @@ function gateOpen(msg){
     if(sel && !sel.options.length){
       sel.innerHTML=(r.groups||[]).map(function(x){ return '<option value="'+esc(x.tab)+'">'+esc(x.label)+'</option>'; }).join('');
     }
-    var st=$('gSupSetup'), lg=$('gSupLogin');
-    if(r.supSet){ if(st) st.classList.add('ghide'); if(lg) lg.classList.remove('ghide'); }
-    else { if(st) st.classList.remove('ghide'); if(lg) lg.classList.add('ghide'); }
+
   });
 }
 function gateClose(){ var g=$('gate'); if(g) g.classList.remove('on'); }
@@ -1206,6 +1264,13 @@ function bindGate(){
       self.disabled=false;
       if(r && r.ok) return afterLogin(r.token, {name:r.name, role:r.role, tab:r.tab});
       var e=(r&&r.error)||'';
+      if(e==='needs_setup'){
+        ['in','req'].forEach(function(k){ var b=$('g'+k.charAt(0).toUpperCase()+k.slice(1)); if(b) b.classList.add('ghide'); });
+        if($('gTabs')) $('gTabs').classList.add('ghide');
+        $('gSetup').classList.remove('ghide');
+        gateMsg('أول دخول — ابعت الكود على إيميلك');
+        return;
+      }
       if(e==='not_allowed') gateMsg('الاسم ده مش مسموح بيه لسه. ابعت «طلب دخول» واستنى موافقة المسئول.');
       else if(e==='bad_code') gateMsg('كلمة السر غلط'+(r.tries?' ('+r.tries+'/5)':''));
       else if(e==='locked') gateMsg('اتقفلت ١٥ دقيقة بسبب محاولات كتير. جرّب بعد شوية.');
@@ -1224,24 +1289,30 @@ function bindGate(){
       else gateMsg('مش عارف أبعت الطلب، جرّب تاني.');
     }).catch(function(){ self.disabled=false; gateMsg('مفيش نت، جرّب تاني.'); });
   };
-  $('btnSupSet').onclick=function(){
-    var p=$('supNew').value; if(p.length<6){ gateMsg('٦ حروف على الأقل'); return; }
+  $('btnSendCode').onclick=function(){
+    var n=$('inName').value.trim();
+    if(!n){ gateMsg('اكتب اسمك الأول في خانة الاسم'); return; }
     this.disabled=true; var self=this;
-    get({action:'supSet', pass:p}).then(function(r){
+    get({action:'startSetup', name:n}).then(function(r){
       self.disabled=false;
-      if(r && r.ok) return afterLogin(r.token, {name:'المسئول', role:'sup', tab:''});
-      gateMsg(r && r.error==='already_set' ? 'فيه كلمة سر بالفعل، استخدم خانة الدخول.' : 'مش عارف أحفظ، جرّب تاني.');
-    });
+      if(r && r.ok){ $('gSetupFields').classList.remove('ghide'); gateMsg('بعتنا الكود على إيميل المسئول ✓', true); }
+      else if(r && r.error==='has_pass') gateMsg('حسابك فيه كلمة سر بالفعل — استخدم تاب «دخول».');
+      else gateMsg('مش عارف أبعت الكود، جرّب تاني.');
+    }).catch(function(){ self.disabled=false; gateMsg('مفيش نت، جرّب تاني.'); });
   };
-  $('btnSupLogin').onclick=function(){
-    var p=$('supPass').value; if(!p){ gateMsg('اكتب كلمة السر'); return; }
+  $('btnFinishSetup').onclick=function(){
+    var n=$('inName').value.trim(), c=$('suCode').value.trim(), p=$('suPass').value;
+    if(!c || !p){ gateMsg('اكتب الكود وكلمة السر'); return; }
     this.disabled=true; var self=this;
-    get({action:'supLogin', pass:p}).then(function(r){
+    get({action:'finishSetup', name:n, code:c, pass:p}).then(function(r){
       self.disabled=false;
-      if(r && r.ok) return afterLogin(r.token, {name:'المسئول', role:'sup', tab:''});
+      if(r && r.ok) return afterLogin(r.token, {name:r.name, role:r.role, tab:r.tab});
       var e=(r&&r.error)||'';
-      gateMsg(e==='locked'?'اتقفلت ١٥ دقيقة. جرّب بعد شوية.':'كلمة السر غلط');
-    });
+      if(e==='bad_code') gateMsg('الكود غلط');
+      else if(e==='expired'||e==='no_code') gateMsg('الكود انتهى، اطلب كود جديد');
+      else if(e==='short') gateMsg('كلمة السر ٦ حروف على الأقل');
+      else gateMsg('مش عارف أكمّل، جرّب تاني.');
+    }).catch(function(){ self.disabled=false; gateMsg('مفيش نت، جرّب تاني.'); });
   };
   $('btnOpenApp').onclick=function(){
     var me=ME()||{}; me.role='sup';
@@ -1251,7 +1322,133 @@ function bindGate(){
   };
 }
 
-document.addEventListener('DOMContentLoaded', function(){ bindGate(); init(); });
+
+/* ================= تراجع، طالب جديد، ملاحظة، نقل، مرحلة ================= */
+var _undo=null, _undoTimer=null;
+function showUndo(msg, fn){
+  var bar=$('undobar'); if(!bar) return;
+  $('undoMsg').textContent=msg;
+  bar.classList.add('on');
+  _undo=fn;
+  clearTimeout(_undoTimer);
+  _undoTimer=setTimeout(function(){ bar.classList.remove('on'); _undo=null; }, 12000);
+}
+function hideUndo(){ var b=$('undobar'); if(b) b.classList.remove('on'); _undo=null; clearTimeout(_undoTimer); }
+function bindUndo(){
+  var b=$('undoBtn'); if(!b) return;
+  b.addEventListener('click', function(){
+    if(!_undo){ hideUndo(); return; }
+    var fn=_undo; hideUndo();
+    fn().then(function(r){
+      if(r && r.ok){ toast('تم التراجع ✓'); if(S.g) loadGroup(S.g.tab); }
+      else toast('مش قادر أتراجع دلوقتي', 2600);
+    }).catch(function(){ toast('مفيش نت — جرّب التراجع لما يرجع', 2800); });
+  });
+}
+
+function sheetAddStudent(){
+  var body='<h3 id="sheetTitle">طالب جديد</h3>'+
+    '<p class="small muted">هيتضاف في مجموعة '+(S.g?esc(S.g.label||S.g.tab):'—')+' وفي الشيت على طول.</p>'+
+    '<div class="field"><label for="ns-name">اسم الطالب</label><input id="ns-name" type="text" placeholder="الاسم زي ما تحب يظهر"></div>'+
+    '<div class="field"><label for="ns-parts">الأجزاء (اختياري)</label><input id="ns-parts" type="text" placeholder="مثال: جزء عم"></div>'+
+    '<div class="field"><label for="ns-surah">السورة الحالية (اختياري)</label><input id="ns-surah" type="text" placeholder="مثال: عبس"></div>'+
+    '<button class="btn primary wide" id="ns-save" style="margin-top:8px">ضيف الطالب</button>'+
+    '<button class="btn wide" id="ns-cancel" style="margin-top:10px">إلغاء</button>';
+  $('sheetBody').innerHTML=body; openSheet();
+  $('ns-cancel').addEventListener('click', closeSheet);
+  $('ns-save').addEventListener('click', function(){
+    var nm=$('ns-name').value.trim();
+    if(!nm){ toast('اكتب اسم الطالب'); return; }
+    var btn=this; btn.disabled=true; btn.innerHTML='<span class="spin"></span> جارٍ الإضافة…';
+    post({action:'addStudent', tab:S.g.tab, teacher:S.teacher, name:nm,
+          parts:$('ns-parts').value.trim(), surah:$('ns-surah').value.trim()}).then(function(r){
+      if(r && r.ok){ toast('اتضاف '+nm+' ✓'); closeSheet(); loadGroup(S.g.tab); }
+      else if(r && r.error==='exists'){ btn.disabled=false; btn.textContent='ضيف الطالب'; toast('الطالب ده موجود بالفعل'); }
+      else { btn.disabled=false; btn.textContent='ضيف الطالب'; toast('مش عارف أضيفه دلوقتي', 2600); }
+    }).catch(function(){ btn.disabled=false; btn.textContent='ضيف الطالب'; toast('مفيش نت، جرّب تاني', 2600); });
+  });
+}
+
+function sheetNote(){
+  var body='<h3 id="sheetTitle">ملاحظة للمسئول</h3>'+
+    '<p class="small muted">بتوصل للمسئول في الشيت وعلى إيميله.</p>'+
+    '<div class="field"><label for="nt-text">الملاحظة</label><textarea id="nt-text" placeholder="اكتب اللي عايز المسئول يعرفه"></textarea></div>'+
+    '<button class="btn primary wide" id="nt-save">ابعت الملاحظة</button>'+
+    '<button class="btn wide" id="nt-cancel" style="margin-top:10px">إلغاء</button>';
+  $('sheetBody').innerHTML=body; openSheet();
+  $('nt-cancel').addEventListener('click', closeSheet);
+  $('nt-save').addEventListener('click', function(){
+    var t=$('nt-text').value.trim();
+    if(!t){ toast('اكتب الملاحظة الأول'); return; }
+    var btn=this; btn.disabled=true; btn.innerHTML='<span class="spin"></span> جارٍ الإرسال…';
+    post({action:'note', tab:(S.g?S.g.tab:''), teacher:S.teacher, text:t}).then(function(r){
+      if(r && r.ok){ toast('وصلت للمسئول ✓'); closeSheet(); }
+      else { btn.disabled=false; btn.textContent='ابعت الملاحظة'; toast('مش عارف أبعت دلوقتي', 2600); }
+    }).catch(function(){ btn.disabled=false; btn.textContent='ابعت الملاحظة'; toast('مفيش نت، جرّب تاني', 2600); });
+  });
+}
+
+function sheetStage(name){
+  var body='<h3 id="sheetTitle">طلب تغيير مرحلة</h3>'+
+    '<p class="small muted">'+esc(name)+' — الطلب بيروح للمسئول مع الممتحن وتاريخ الاختبار.</p>'+
+    '<div class="field"><label for="sg-stage">المرحلة المطلوبة</label><input id="sg-stage" type="text" placeholder="مثال: الجزء التاني"></div>'+
+    '<div class="field"><label for="sg-exam">الممتحن</label><input id="sg-exam" type="text" placeholder="اسم الممتحن"></div>'+
+    '<div class="field"><label for="sg-date">تاريخ الاختبار</label><input id="sg-date" type="date"></div>'+
+    '<button class="btn primary wide" id="sg-save">ابعت الطلب</button>'+
+    '<button class="btn wide" id="sg-cancel" style="margin-top:10px">إلغاء</button>';
+  $('sheetBody').innerHTML=body; openSheet();
+  $('sg-cancel').addEventListener('click', closeSheet);
+  $('sg-save').addEventListener('click', function(){
+    var st=$('sg-stage').value.trim(), ex=$('sg-exam').value.trim(), dt=$('sg-date').value;
+    if(!st){ toast('اكتب المرحلة المطلوبة'); return; }
+    var btn=this; btn.disabled=true; btn.innerHTML='<span class="spin"></span> جارٍ الإرسال…';
+    post({action:'stage', tab:(S.g?S.g.tab:''), teacher:S.teacher, name:name, stage:st, examiner:ex, date:dt}).then(function(r){
+      if(r && r.ok){ toast('الطلب وصل للمسئول ✓'); closeSheet(); }
+      else { btn.disabled=false; btn.textContent='ابعت الطلب'; toast('مش عارف أبعت دلوقتي', 2600); }
+    }).catch(function(){ btn.disabled=false; btn.textContent='ابعت الطلب'; toast('مفيش نت، جرّب تاني', 2600); });
+  });
+}
+
+function sheetTransfer(name, fromTab){
+  var others=(S.groups||[]).filter(function(g){ return g.tab!==fromTab; });
+  var body='<h3 id="sheetTitle">نقل '+esc(name)+'</h3>'+
+    '<p class="small muted">السجل كله بينتقل مع الطالب، والشيخ الجديد هو المسئول عنه.</p>'+
+    '<div class="list" style="margin-top:10px">'+others.map(function(g){
+      return '<button class="frow" data-to="'+esc(g.tab)+'"><div class="nm"><b>'+esc(g.label||g.tab)+'</b>'+
+        '<div class="tiny muted">الشيخ '+esc(g.teacher||'—')+' · '+g.students+' طالب</div></div></button>';
+    }).join('')+'</div>'+
+    '<div id="tr-confirm"></div>'+
+    '<button class="btn wide" id="tr-cancel" style="margin-top:12px">إلغاء</button>';
+  $('sheetBody').innerHTML=body; openSheet();
+  $('tr-cancel').addEventListener('click', closeSheet);
+  Array.prototype.forEach.call($('sheetBody').querySelectorAll('[data-to]'), function(b){
+    b.addEventListener('click', function(){
+      var to=b.getAttribute('data-to'), label=b.querySelector('b').textContent;
+      $('tr-confirm').innerHTML='<div class="warnbox">متأكد إنك عايز تنقل <b>'+esc(name)+'</b> لـ <b>'+esc(label)+'</b>؟ السجل كله هينتقل.</div>'+
+        '<button class="btn primary wide" id="tr-yes" style="margin-top:10px">أيوه، انقله</button>';
+      $('tr-yes').addEventListener('click', function(){
+        var btn=this; btn.disabled=true; btn.innerHTML='<span class="spin"></span> جارٍ النقل…';
+        post({action:'moveStudent', fromTab:fromTab, toTab:to, name:name, teacher:S.teacher}).then(function(r){
+          if(r && r.ok){ toast('اتنقل ✓'); closeSheet(); loadAllGroups(true).then(renderAdmin); }
+          else { btn.disabled=false; btn.textContent='أيوه، انقله'; toast('مش عارف أنقله دلوقتي', 2600); }
+        }).catch(function(){ btn.disabled=false; btn.textContent='أيوه، انقله'; toast('مفيش نت، جرّب تاني', 2600); });
+      });
+    });
+  });
+}
+
+/* تحذير قبل الخروج وفقد تغييرات */
+function isDirty(){
+  var ch=Object.keys(S.marks).filter(function(n){ return (S.marks[n]||'')!==(S.base[n]||''); });
+  return ch.length>0;
+}
+function bindDirty(){
+  window.addEventListener('beforeunload', function(e){
+    if(isDirty()){ e.preventDefault(); e.returnValue=''; return ''; }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', function(){ bindGate(); bindUndo(); bindDirty(); init(); });
 })();
 </script>
 </body>
