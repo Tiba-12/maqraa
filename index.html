@@ -360,6 +360,7 @@ body{background:
 .ftable td.ac-g1{color:#0E6B4E;font-weight:800}
 .ftable td.ac-g3{color:#B42318;font-weight:800}
 .ftable td.ac-g2{color:#B54708;font-weight:800}
+.clrbtn{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:#fff;color:#B42318;font-weight:900;font-size:12px;line-height:1;margin-inline-start:6px;flex:0 0 auto}
 .fhead{margin:4px 2px 8px}
 .ftitle{font-weight:900;font-size:14px;color:var(--green)}
 .tabbar{border-radius:22px}
@@ -728,9 +729,12 @@ function renderAttendance(){
     return '<div class="stu"><div class="nm">'+esc(s.name)+'<div class="sub">'+esc(sub)+'</div></div>'+
       '<div class="seg">'+['ح','غ','ب'].map(function(c){
         return '<button data-name="'+esc(s.name)+'" data-c="'+c+'" aria-pressed="'+(cur===c)+'">'+c+'</button>';
-      }).join('')+'</div>'+chip+'</div>';
+      }).join('')+'</div>'+chip+'<button class="clrbtn" data-clear="'+esc(s.name)+'" aria-label="مسح بيانات اليوم" title="مسح بيانات اليوم">✕</button></div>';
   }).join('');
   $('attList').innerHTML = html || '<div class="muted small">لا يوجد طلاب في هذه المجموعة.</div>';
+  Array.prototype.forEach.call($('attList').querySelectorAll('[data-clear]'), function(b){
+    b.addEventListener('click', function(ev){ ev.stopPropagation(); clearDaySheet(b.getAttribute('data-clear')); });
+  });
   Array.prototype.forEach.call($('attList').querySelectorAll('.seg button'), function(b){
     b.addEventListener('click', function(){
       var n=b.getAttribute('data-name'), c=b.getAttribute('data-c');
@@ -948,10 +952,73 @@ function renderStudentHistory(name){
 var SURAHS = 'الفاتحة,البقرة,آل عمران,النساء,المائدة,الأنعام,الأعراف,الأنفال,التوبة,يونس,هود,يوسف,الرعد,إبراهيم,الحجر,النحل,الإسراء,الكهف,مريم,طه,الأنبياء,الحج,المؤمنون,النور,الفرقان,الشعراء,النمل,القصص,العنكبوت,الروم,لقمان,السجدة,الأحزاب,سبأ,فاطر,يس,الصافات,ص,الزمر,غافر,فصلت,الشورى,الزخرف,الدخان,الجاثية,الأحقاف,محمد,الفتح,الحجرات,ق,الذاريات,الطور,النجم,القمر,الرحمن,الواقعة,الحديد,المجادلة,الحشر,الممتحنة,الصف,الجمعة,المنافقون,التغابن,الطلاق,التحريم,الملك,القلم,الحاقة,المعارج,نوح,الجن,المزمل,المدثر,القيامة,الإنسان,المرسلات,النبأ,النازعات,عبس,التكوير,الانفطار,المطففين,الانشقاق,البروج,الطارق,الأعلى,الغاشية,الفجر,البلد,الشمس,الليل,الضحى,الشرح,التين,العلق,القدر,البينة,الزلزلة,العاديات,القارعة,التكاثر,العصر,الهمزة,الفيل,قريش,الماعون,الكوثر,الكافرون,النصر,المسد,الإخلاص,الفلق,الناس'.split(',');
 var NOTE_CHIPS = ['أحسن من المرة اللي فاتت','زي المرة اللي فاتت','حفظه ثابت','مشاغب','متأخر','مش بيراجع','محتاج مراجعة','ممتاز في السلوك'];
 
+function clearDaySheet(name){
+  var g=S.g; if(!g) return;
+  $('sheetBody').innerHTML=
+    '<h3 id="sheetTitle">مسح بيانات اليوم</h3>'+
+    '<p class="small">هتمسح بيانات <b>'+esc(name)+'</b> يوم '+wd(S.date)+' '+dmy(S.date)+' وترجّعه «لم يُسجّل»: الدرجات، السورة والآية، الملاحظات، وعلامة الحضور.</p>'+
+    '<p class="tiny muted">كل مسح بيتسجل في تبويب «سجل المسح» في الشيت: مين مسح وإمتى وإيه اللي اتشال.</p>'+
+    '<button class="btn primary wide" id="cd-all" style="margin-top:12px">امسح اليوم كله (درجات + حضور)</button>'+
+    '<button class="btn wide" id="cd-grades" style="margin-top:8px">امسح الدرجات بس (سيب الحضور)</button>'+
+    '<button class="btn wide" id="cd-cancel" style="margin-top:8px">إلغاء</button>';
+  openSheet();
+  $('cd-cancel').addEventListener('click', closeSheet);
+  function doClear(alsoAtt){
+    var payload={action:'clearDay', tab:g.tab, teacher:S.teacher, date:S.date, name:name, alsoAtt:!!alsoAtt};
+    post(payload).then(function(r){
+      if(!r || !r.ok) throw new Error((r&&r.error)||'error');
+      closeSheet(); toast('اتمسح — رجع «لم يُسجّل» ✓', 2600);
+      if(alsoAtt){ S.marks[name]=''; S.base[name]=''; }
+      loadGroup(g.tab);
+      var pv=r.prev||{};
+      showUndo('مسح بيانات '+name+' يوم '+dmy(S.date), function(){
+        var back=post({action:'progress', tab:g.tab, teacher:S.teacher, date:S.date, entries:[{
+          name:name, parts:pv.parts||'', hSurah:pv.hSurah||'', hFrom:pv.hFrom||'', hTo:pv.hTo||'',
+          mSurah:pv.mSurah||'', mFrom:pv.mFrom||'', mTo:pv.mTo||'',
+          hifz:(pv.hifz==null?'':pv.hifz), murajaa:(pv.murajaa==null?'':pv.murajaa), suluk:(pv.suluk==null?'':pv.suluk),
+          total:(pv.total==null?'':pv.total), grade:pv.grade||'', notes:pv.notes||''}]});
+        if(alsoAtt && r.attPrev){
+          return back.then(function(){ return post({action:'attendance', tab:g.tab, teacher:S.teacher, date:S.date, entries:[{name:name, code:String(r.attPrev)}]}); })
+                     .then(function(){ loadGroup(g.tab); });
+        }
+        return back.then(function(){ loadGroup(g.tab); });
+      });
+    }).catch(function(){ toast('مش قادر أمسح دلوقتي — جرّب تاني'); });
+  }
+  $('cd-all').addEventListener('click', function(){ doClear(true); });
+  $('cd-grades').addEventListener('click', function(){ doClear(false); });
+}
+
+function draftId(tab,date,name){ return LS+'.draft.'+tab+'.'+date+'.'+name; }
+function saveDraft(name, obj){
+  try{ localStorage.setItem(draftId(S.g.tab,S.date,name), JSON.stringify({ts:Date.now(), v:obj})); }catch(e){}
+}
+function readDraft(name){
+  try{ var d=JSON.parse(localStorage.getItem(draftId(S.g.tab,S.date,name))||'null'); return d && d.v ? d.v : null; }catch(e){ return null; }
+}
+function dropDraft(name){ try{ localStorage.removeItem(draftId(S.g.tab,S.date,name)); }catch(e){} }
+function queuedFor(name){
+  return (S.queue||[]).some(function(p){
+    return (p.action==='progress'||p.action==='attendance') && p.date===S.date &&
+           ((p.entries||[]).some(function(e){ return e.name===name; }));
+  });
+}
+function uid(){ return 'op-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8); }
+
 function openStudent(name){
   var g=S.g; if(!g) return;
   var s=(g.students||[]).filter(function(x){ return x.name===name; })[0];
   if(!s) return;
+  var dr=readDraft(name);
+  if(dr){
+    if(dr.hSurah!=null) s.hSurah=dr.hSurah;
+    if(dr.hFrom!=null) s.hFrom=dr.hFrom;
+    if(dr.hTo!=null) s.hTo=dr.hTo;
+    if(dr.mSurah!=null) s.mSurah=dr.mSurah;
+    if(dr.mFrom!=null) s.mFrom=dr.mFrom;
+    if(dr.mTo!=null) s.mTo=dr.mTo;
+    if(dr.parts!=null) s.parts=dr.parts;
+  }
   var dl='<datalist id="surahList">'+SURAHS.map(function(x){ return '<option value="'+x+'">'; }).join('')+'</datalist>';
   $('sheetBody').innerHTML=
     '<div class="tiny" style="color:var(--green);font-weight:800;letter-spacing:.2px">خد إيه النهاردة؟</div>'+
@@ -991,7 +1058,8 @@ function openStudent(name){
     '<div class="field"><label for="f-notes">ملاحظات (مطلوب)</label>'+
       '<div class="chips" id="f-chips" style="margin-bottom:8px">'+NOTE_CHIPS.map(function(t){ return '<button type="button" class="chip" data-chip="'+esc(t)+'">'+esc(t)+'</button>'; }).join('')+'</div>'+
       '<textarea id="f-notes" placeholder="اكتب ملاحظة أو دوس على واحد من اللي فوق"></textarea></div>'+
-    '<button class="btn primary wide" id="f-save" style="margin-top:16px">حفظ في الشيت</button>'+
+    '<div class="tiny" id="f-status" style="margin-top:10px"></div>'+
+    '<button class="btn primary wide" id="f-save" style="margin-top:8px">حفظ في الشيت</button>'+
     (isSup()?'<button class="linkbtn" id="f-move">نقل الطالب لمجموعة تانية</button>':'')+
     '<button class="linkbtn" id="f-stage">طلب تغيير مرحلة</button>'+
     '<button class="linkbtn" id="f-note">ملاحظة للمسئول</button>'+
@@ -1041,6 +1109,30 @@ function openStudent(name){
       box.setAttribute('data-v', v); box.querySelector('.val').textContent=num(v); upd();
     });
   });
+  function statusLine(){
+    var el=$('f-status'); if(!el) return;
+    if(queuedFor(s.name)){ el.innerHTML='<span class="badge g2">محفوظ على الجهاز</span> <span class="muted">هيترفع للشيت لما النت يرجع</span>'; }
+    else if(readDraft(s.name)){ el.innerHTML='<span class="badge g2">مسودة على الجهاز</span> <span class="muted">لسه ما اتحفظتش في الشيت</span>'; }
+    else { el.textContent=''; }
+  }
+  function snapDraft(){
+    saveDraft(s.name, {
+      parts:$('f-parts')?$('f-parts').value:'',
+      hSurah:$('f-hsurah')?$('f-hsurah').value:'', hFrom:$('f-hfrom')?$('f-hfrom').value:'', hTo:$('f-hto')?$('f-hto').value:'',
+      mSurah:$('f-msurah')?$('f-msurah').value:'', mFrom:$('f-mfrom')?$('f-mfrom').value:'', mTo:$('f-mto')?$('f-mto').value:'',
+      hifz:parseFloat($('st-hifz').getAttribute('data-v'))||0,
+      murajaa:parseFloat($('st-murajaa').getAttribute('data-v'))||0,
+      suluk:parseFloat($('st-suluk').getAttribute('data-v'))||0,
+      ototal:$('f-ototal')?$('f-ototal').value:'', ograde:$('f-ograde')?$('f-ograde').value:'',
+      notes:$('f-notes')?$('f-notes').value:''
+    });
+    statusLine();
+  }
+  ['f-parts','f-hsurah','f-hfrom','f-hto','f-msurah','f-mfrom','f-mto','f-notes','f-ototal','f-ograde'].forEach(function(id){
+    var el=$(id); if(el) el.addEventListener('input', snapDraft);
+  });
+  Array.prototype.forEach.call($('sheetBody').querySelectorAll('.stepper button'), function(b){ b.addEventListener('click', snapDraft); });
+  statusLine();
   if($('f-ototal')) $('f-ototal').addEventListener('input', upd);
   if($('f-ograde')) $('f-ograde').addEventListener('input', upd);
   if($('f-auto')) $('f-auto').addEventListener('click', function(){
@@ -1066,9 +1158,13 @@ function openStudent(name){
   if($('f-stage')) $('f-stage').addEventListener('click', function(){ sheetStage(s.name); });
   if($('f-note')) $('f-note').addEventListener('click', function(){ sheetNote(); });
   if($('f-move')) $('f-move').addEventListener('click', function(){ sheetTransfer(s.name, S.g.tab); });
-  $('f-save').addEventListener('click', function(){
+  function submitCard(opts){
+    opts=opts||{};
     var v=vals();
-    if(!$('f-notes').value.trim()){ toast('اكتب ملاحظة للطالب الأول', 2600); $('f-notes').focus(); return; }
+    if(!$('f-notes').value.trim()){
+      if(opts.silent){ return false; }
+      toast('اكتب ملاحظة للطالب الأول', 2600); $('f-notes').focus(); return false;
+    }
     var entry={ name:s.name, parts:$('f-parts').value.trim(),
                 hSurah:$('f-hsurah').value.trim(), hFrom:$('f-hfrom').value.trim(), hTo:$('f-hto').value.trim(),
                 mSurah:$('f-msurah').value.trim(), mFrom:$('f-mfrom').value.trim(), mTo:$('f-mto').value.trim(),
@@ -1081,11 +1177,12 @@ function openStudent(name){
         entry.total=sum; if(!entry.grade) entry.grade=gradeOf(sum);
       }
     }
-    var btn=this; btn.disabled=true; btn.innerHTML='<span class="spin"></span> جارٍ الحفظ…';
+    var btn=$('f-save'); if(btn){ btn.disabled=true; btn.innerHTML='<span class="spin"></span> جارٍ الحفظ…'; }
     var prevVals={name:s.name, prev:{parts:s.parts, surah:s.surah, hifz:s.hifz, att:s.att, suluk:s.suluk, total:s.total, grade:s.grade, notes:s.notes}};
-    var payload={action:'progress', tab:S.g.tab, teacher:S.teacher, date:S.date, entries:[entry]};
+    var opId=uid();
+    var payload={action:'progress', opId:opId, tab:S.g.tab, teacher:S.teacher, date:S.date, entries:[entry]};
     var mark=(S.marks[s.name]||''), markChanged = mark!==(S.base[s.name]||'');
-    var attPayload = markChanged ? {action:'attendance', tab:S.g.tab, teacher:S.teacher, date:S.date,
+    var attPayload = markChanged ? {action:'attendance', opId:uid(), tab:S.g.tab, teacher:S.teacher, date:S.date,
                                      entries:[{name:s.name, code:mark}]} : null;
     var jobs=[post(payload)];
     if(attPayload) jobs.push(post(attPayload));
@@ -1093,16 +1190,25 @@ function openStudent(name){
       var bad=res.filter(function(r){ return !r || !r.ok; });
       if(bad.length) throw new Error('error');
       if(attPayload) S.base[s.name]=mark;
-      toast('تم الحفظ في الشيت ✓'); closeSheet(); loadGroup(S.g.tab);
+      dropDraft(s.name);
+      S.queue=(S.queue||[]).filter(function(q){ return !(q.opId===opId || (attPayload && q.opId===attPayload.opId)); });
+      save();
+      toast('اترفع للشيت ✓'); closeSheet(); loadGroup(S.g.tab);
       showUndo('اتحفظ تسجيل '+s.name, function(){
         return post({action:'undoProgress', tab:S.g.tab, teacher:S.teacher, entries:[prevVals]});
       });
     }).catch(function(){
       S.queue.push(payload); if(attPayload) S.queue.push(attPayload); save();
-      toast('مفيش اتصال — اتسجّل هنا وهيبعت لما النت يرجع', 3200);
-      closeSheet(); renderSettings();
+      snapDraft();
+      toast('مفيش اتصال — محفوظ على الجهاز وهيتزامن لوحده', 3200);
+      if(!opts.silent){ closeSheet(); }
+      renderSettings();
     });
-  });
+    return true;
+  }
+  $('f-save').addEventListener('click', function(){ submitCard({}); });
+  var _close=closeSheet;
+  $('f-cancel').addEventListener('click', function(){ submitCard({silent:true}); closeSheet(); });
 }
 
 function openGroups(){
