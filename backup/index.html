@@ -480,6 +480,21 @@ html[data-theme="dark"] .ftitle{color:#EAF6EF}
     <div class="card" style="padding:12px"><div id="supBoard"><div class="tiny muted">جارٍ التحميل…</div></div></div>
     <div id="copyLists"></div>
     <div class="statgrid" id="adminStats"></div>
+    <div id="passSection" class="hide">
+      <div class="section-title">تعيين كلمة سر لشيخ</div>
+      <div class="card">
+        <p class="tiny muted" style="margin:0 0 8px">اختار الشيخ واكتب له كلمة سر جديدة (٦ حروف على الأقل). الكلمة بتتحفظ مشفّرة ومش هتظهر تاني، فبلّغ الشيخ بيها بنفسك.</p>
+        <div class="field" style="margin-top:0">
+          <label for="spName">الشيخ</label>
+          <select id="spName"></select>
+        </div>
+        <div class="field">
+          <label for="spPass">كلمة السر الجديدة</label>
+          <input type="password" id="spPass" autocomplete="new-password" placeholder="٦ حروف أو أكتر">
+        </div>
+        <button class="btn primary wide" id="btnSetPass" style="margin-top:10px">حفظ كلمة السر</button>
+      </div>
+    </div>
     <div id="peopleSection" class="hide">
       <div class="section-title">الناس والصلاحيات</div>
       <div class="card"><div class="list" id="peopleList"></div></div>
@@ -498,6 +513,17 @@ html[data-theme="dark"] .ftitle{color:#EAF6EF}
   </section>
 
   <section id="view-set" class="hide">
+    <div class="section-title">حالة التطبيق</div>
+    <div class="card" id="statusCard">
+      <div class="kv"><span>نسخة التطبيق</span><span class="v" id="stBuild">—</span></div>
+      <div class="kv"><span>نسخة السيرفر</span><span class="v" id="stServer">—</span></div>
+      <div class="kv"><span>الاتصال بالشيت</span><span class="v" id="stConn">—</span></div>
+      <div class="kv"><span>آخر حفظ اتأكد منه</span><span class="v" id="stSave">—</span></div>
+      <div class="kv"><span>حفظ مستني يتبعت</span><span class="v" id="stQueue">0</span></div>
+      <p class="tiny muted" id="stMsg" style="margin:10px 0 0"></p>
+      <button class="btn wide" id="btnCheck" style="margin-top:12px">فحص الاتصال دلوقتي</button>
+    </div>
+
     <div class="section-title">الشيخ / المعلم</div>
     <div class="card">
       <div class="field" style="margin-top:0">
@@ -613,8 +639,11 @@ html[data-theme="dark"] .ftitle{color:#EAF6EF}
 (function(){
 'use strict';
 
-var BUILD = '2026-12-30-4';
-var API   = 'https://script.google.com/macros/s/AKfycbwHPvXhjIa6Uu-n_tXZEvc5fJVz0x6a_qaNmwJxtRBwVx0gyJ7xByufR_vxOx7ogWCIkw/exec';
+var BUILD = '2026-12-30-5';
+// ↓ الصق هنا رابط السيرفر (اللي بيخلص بـ /exec) بين علامتي التنصيص، ومتغيّرش أي حاجة تانية
+var API_URL = 'PASTE_EXEC_URL_HERE';
+var API   = API_URL;
+function apiReady(){ return /^https?:\/\/\S+\/exec$/.test(API); }
 var TOK_KEY = 'mq.tok', ME_KEY = 'mq.me';
 var SHEET_URL = 'https://docs.google.com/spreadsheets/d/14IFM9eWU88enj0_cuqC_Y0Gqjn0lyCl2IUVvUrjF3fc/edit';
 var LS = 'maqraa.v1';
@@ -664,15 +693,33 @@ function authFail(msg){
   if(typeof gateOpen==='function') gateOpen(msg||'');
   return {ok:false, error:'auth'};
 }
+// حالة الاتصال: آخر رد من السيرفر، ورقم إصدار السيرفر، وآخر حفظ اتأكد منه
+var SRV = {v:'', okAt:0, failAt:0};
+try{ var _s=JSON.parse(localStorage.getItem(LS+'.srv')||'null'); if(_s){ SRV=_s; } }catch(e){}
+function srvSave(){ try{ localStorage.setItem(LS+'.srv', JSON.stringify(SRV)); }catch(e){} }
+function srvOk(j){ SRV.okAt=Date.now(); if(j && j.v) SRV.v=j.v; srvSave(); }
+function srvFail(){ SRV.failAt=Date.now(); srvSave(); }
+function srvConnected(){ return !!SRV.okAt && SRV.okAt>=SRV.failAt; }
+function markSave(){ try{ localStorage.setItem(LS+'.save', JSON.stringify({ts:Date.now()})); }catch(e){} }
+var SAVE_ACTIONS = {progress:1, attendance:1, undoProgress:1, undoAttendance:1, clearDay:1, addStudent:1};
+
 function get(params){
+  if(!apiReady()) return Promise.resolve({ok:false, error:'no_api'});
   var q=new URLSearchParams(Object.assign({token:TK()}, params));
   return fetch(API+'?'+q.toString(), {method:'GET'}).then(function(r){ return r.json(); })
-    .then(function(j){ if(j && j.error==='auth') return authFail(); return j; });
+    .then(function(j){ srvOk(j); if(j && j.error==='auth') return authFail(); return j; },
+      function(e){ srvFail(); throw e; });
 }
 function post(body){
+  if(!apiReady()) return Promise.resolve({ok:false, error:'no_api'});
   return fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
     body:JSON.stringify(Object.assign({token:TK()}, body))}).then(function(r){ return r.json(); })
-    .then(function(j){ if(j && j.error==='auth') return authFail(); return j; });
+    .then(function(j){
+      srvOk(j);
+      if(j && j.ok && SAVE_ACTIONS[body.action]) markSave();
+      if(j && j.error==='auth') return authFail();
+      return j;
+    }, function(e){ srvFail(); throw e; });
 }
 
 function loadGroups(force){
@@ -954,6 +1001,7 @@ function renderSettings(){
   $('setGroup').textContent = g ? ((g.label||g.tab)+' — الشيخ '+(g.teacher||'—')) : '—';
   $('setSync').textContent = S.lastSync ? new Date(S.lastSync).toLocaleString('ar-EG',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}) : '—';
   $('setQueue').textContent = String(S.queue.length);
+  renderStatus();
   $('setTheme').textContent = S.theme==='auto' ? 'تلقائي' : (S.theme==='dark' ? 'ليلي' : 'نهاري');
   $('btnSheet').href = SHEET_URL;
   if(document.activeElement!==$('inpTeacher')) $('inpTeacher').value = S.teacher||'';
@@ -1561,6 +1609,7 @@ function renderPeople(){
   get({action:'supPeople'}).then(function(r){
     if(!r || !r.ok){ list.innerHTML='<div class="tiny" style="color:var(--red)">مش قادر أجيب القائمة</div>'; return; }
     var ps=r.people||[];
+    populatePassSelect(ps);
     if(!ps.length){ list.innerHTML='<div class="tiny muted">مفيش حد مسجل لسه.</div>'; return; }
     list.innerHTML=ps.map(function(q){
       var isS=normRole(q.role)==='مسوول';
@@ -1581,7 +1630,7 @@ function renderPeople(){
         }).catch(function(){ b.disabled=false; toast('مفيش نت', 2400); });
       };
     });
-  });
+  }).catch(function(){ list.innerHTML='<div class="tiny" style="color:var(--red)">مش قادر أجيب القائمة</div>'; });
 }
 function renderMonth(){
   var box=$('monthSection'); if(!box) return;
@@ -1885,9 +1934,76 @@ function setView(v){
   window.scrollTo({top:0,behavior:'smooth'});
 }
 
+// ---- شاشة الحالة ----
+function fmtTime(ts){ return ts ? new Date(ts).toLocaleString('ar-EG',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}) : '—'; }
+function renderStatus(){
+  if(!$('stBuild')) return;
+  var save=null;
+  try{ save=JSON.parse(localStorage.getItem(LS+'.save')||'null'); }catch(e){}
+  $('stBuild').textContent = BUILD;
+  $('stServer').textContent = SRV.v || 'لسه ماتصلش';
+  $('stSave').textContent = save && save.ts ? fmtTime(save.ts) : 'لسه مفيش حفظ اتأكد';
+  $('stQueue').textContent = String(S.queue.length);
+  var msg='';
+  if(!apiReady()){
+    $('stConn').textContent = 'الرابط مش متظبط';
+    $('stConn').style.color = 'var(--red)';
+    msg = 'التطبيق لسه مش متوصل بالسيرفر. المسئول لازم يحط رابط السيرفر الأول.';
+  } else if(srvConnected()){
+    $('stConn').textContent = 'متصل ✓ · '+fmtTime(SRV.okAt);
+    $('stConn').style.color = '';
+  } else if(SRV.failAt){
+    $('stConn').textContent = 'مش متصل';
+    $('stConn').style.color = 'var(--red)';
+    msg = 'مش قادر أوصل للشيت دلوقتي. اتأكد إن النت شغال، واضغط «فحص الاتصال». لو فضل كده، كلم المسئول.';
+  } else {
+    $('stConn').textContent = 'لسه ماتفحصش';
+    $('stConn').style.color = '';
+  }
+  if(!msg && S.queue.length) msg = 'فيه حفظ لسه مااتبعتش. هيتبعت أوتوماتيك أول ما النت يرجع.';
+  $('stMsg').textContent = msg;
+}
+function checkConn(){
+  var b=$('btnCheck'); if(b) b.disabled=true;
+  if(!apiReady()){ renderStatus(); if(b) b.disabled=false; return; }
+  get({action:'ping'}).then(function(r){
+    if(b) b.disabled=false;
+    if(r && r.ok){ toast('متصل بالشيت ✓'); }
+    else { toast('مش قادر أوصل دلوقتي', 2600); }
+    renderStatus();
+  }).catch(function(){ if(b) b.disabled=false; renderStatus(); toast('مفيش نت', 2400); });
+}
+
+// ---- تعيين كلمة سر لشيخ (المسئول بس) ----
+function populatePassSelect(people){
+  var sec=$('passSection'), sel=$('spName'); if(!sec || !sel) return;
+  var teachers=(people||[]).filter(function(q){ return normRole(q.role)!=='مسوول'; });
+  sec.classList.toggle('hide', !isSup());
+  var cur=sel.value;
+  sel.innerHTML=teachers.length
+    ? teachers.map(function(q){ return '<option value="'+esc(q.name)+'">'+esc(q.name)+(q.tab?' — '+esc(q.tab):'')+'</option>'; }).join('')
+    : '<option value="">مفيش شيوخ مسجلين</option>';
+  if(cur) sel.value=cur;
+}
+function setPassClick(){
+  var sel=$('spName'), inp=$('spPass'), b=$('btnSetPass');
+  var nm=sel?sel.value:'', pw=inp?inp.value:'';
+  if(!nm){ toast('اختار الشيخ الأول'); return; }
+  if(pw.length<6){ toast('كلمة السر لازم ٦ حروف على الأقل', 2600); return; }
+  b.disabled=true;
+  post({action:'setPassword', name:nm, pass:pw}).then(function(r){
+    b.disabled=false;
+    if(r && r.ok){ inp.value=''; toast('اتحفظت كلمة السر ✓', 2600); return; }
+    if(r && r.error==='short'){ toast('كلمة السر قصيرة', 2600); return; }
+    toast('مش قادر أحفظها دلوقتي', 2600);
+  }).catch(function(){ b.disabled=false; toast('مفيش نت', 2600); });
+}
+
 function init(){
   load(); applyTheme(); renderSync();
   if(!TK()){ gateOpen(''); return; }
+  if($('btnSetPass')) $('btnSetPass').addEventListener('click', setPassClick);
+  if($('btnCheck')) $('btnCheck').addEventListener('click', checkConn);
   Array.prototype.forEach.call(document.querySelectorAll('.tabbar button'), function(b){
     b.addEventListener('click', function(){ setView(b.getAttribute('data-view')); });
   });
@@ -1947,7 +2063,7 @@ function init(){
   });
   if(window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
-  if(isSup()){ setView('admin'); }
+  if(isSup()){ setView('admin'); renderAdmin(); loadAllGroups().then(renderAdmin); }
   else {
     var ba=$('btnAdmin'); if(ba) ba.style.display='none';
     var sw2=$('btnSwitchGroup'); if(sw2) sw2.style.display='none';
@@ -2079,7 +2195,7 @@ function bindGate(){
     var n=$('inName').value.trim(), c=$('inCode').value.trim();
     if(!n){ gateMsg('اكتب اسمك الأول'); return; }
     this.disabled=true; var self=this; gateMsg('بتحقق…');
-    get({action:'login', name:n, code:c}).then(function(r){
+    post({action:'login', name:n, code:c}).then(function(r){
       self.disabled=false;
       if(r && r.ok) return afterLogin(r.token, {name:r.name, role:r.role, tab:r.tab});
       var e=(r&&r.error)||'';
@@ -2102,7 +2218,7 @@ function bindGate(){
     if(!n || !pw){ gateMsg('اكتب اسمك وكلمة السر'); return; }
     if(pw.length<4){ gateMsg('كلمة السر ٤ حروف على الأقل'); return; }
     this.disabled=true; var self=this;
-    get({action:'requestAccess', name:n, tab:t, pass:pw, email:($('rqMail')?$('rqMail').value.trim():'')}).then(function(r){
+    post({action:'requestAccess', name:n, tab:t, pass:pw, email:($('rqMail')?$('rqMail').value.trim():'')}).then(function(r){
       self.disabled=false;
       if(r && r.ok){ gateMsg('وصل طلبك ✓ مستني موافقة المسئول، وبعدها تدخل بكلمة السر اللي اخترتها.', true); }
       else gateMsg('مش عارف أبعت الطلب، جرّب تاني.');
@@ -2124,7 +2240,7 @@ function bindGate(){
     if(window.__bootOwner){
       if(!n || p.length<6){ gateMsg('اكتب اسمك وكلمة سر ٦ حروف على الأقل'); return; }
       this.disabled=true; var self2=this;
-      get({action:'firstOwner', name:n, pass:p}).then(function(r){
+      post({action:'firstOwner', name:n, pass:p}).then(function(r){
         self2.disabled=false;
         if(r && r.ok) return afterLogin(r.token, {name:r.name, role:'sup', tab:''});
         gateMsg(r && r.error==='already' ? 'فيه مسئول مسجل بالفعل — استخدم تاب «دخول».' : 'مش عارف أحفظ، جرّب تاني.');
@@ -2134,7 +2250,7 @@ function bindGate(){
     var c=$('suCode').value.trim();
     if(!c || !p){ gateMsg('اكتب الكود وكلمة السر'); return; }
     this.disabled=true; var self=this;
-    get({action:'finishSetup', name:n, code:c, pass:p}).then(function(r){
+    post({action:'finishSetup', name:n, code:c, pass:p}).then(function(r){
       self.disabled=false;
       if(r && r.ok) return afterLogin(r.token, {name:r.name, role:r.role, tab:r.tab});
       var e=(r&&r.error)||'';
