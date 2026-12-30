@@ -577,7 +577,8 @@ html[data-theme="dark"] .ftitle{color:#EAF6EF}
 (function(){
 'use strict';
 
-var API   = 'https://script.google.com/macros/s/AKfycbxh1XITrbxIcIfw_03S_TWyZssh2Bb1FK-lubkYgUm6uw_otGC_-G-E6lcgOtNqjk93_A/exec';
+var BUILD = '2026-12-30-5';
+var API   = 'https://script.google.com/macros/s/AKfycbwHPvXhjIa6Uu-n_tXZEvc5fJVz0x6a_qaNmwJxtRBwVx0gyJ7xByufR_vxOx7ogWCIkw/exec';
 var TOK_KEY = 'mq.tok', ME_KEY = 'mq.me';
 var SHEET_URL = 'https://docs.google.com/spreadsheets/d/14IFM9eWU88enj0_cuqC_Y0Gqjn0lyCl2IUVvUrjF3fc/edit';
 var LS = 'maqraa.v1';
@@ -639,31 +640,62 @@ function post(body){
 }
 
 function loadGroups(force){
-  if(!isSup()) force=true;
   var cached=null;
   try{ cached=JSON.parse(localStorage.getItem(LS+'.groups')||'null'); }catch(e){}
-  if(cached && !force && (Date.now()-cached.ts) < 12*3600*1000){ S.groups=cached.groups; return Promise.resolve(S.groups); }
-  return get({action:'ping'}).then(function(r){
+  // من الكاش فورًا — والتحديث من السيرفر في الخلفية
+  if(cached && cached.groups && cached.groups.length){ S.groups=cached.groups; }
+  var fresh = get({action:'ping'}).then(function(r){
     if(r && r.ok){
       S.groups=r.groups||[]; S.today=r.today||todayISO();
       try{ localStorage.setItem(LS+'.groups', JSON.stringify({ts:Date.now(), groups:S.groups})); }catch(e){}
     }
     return S.groups;
-  }).catch(function(){ if(cached) S.groups=cached.groups; return S.groups; });
+  }).catch(function(){ return S.groups; });
+  if(S.groups && S.groups.length) return Promise.resolve(S.groups);
+  return fresh;
+}
+
+document.addEventListener('pointerdown', function(){ S.lastTouch = Date.now(); }, true);
+
+function busyNow(){
+  // كارت مفتوح أو فيه مسودة غير محفوظة → ما نعملش إعادة رسم من السيرفر
+  var sc=document.getElementById('scrim');
+  if(sc && sc.classList.contains('on')) return true;
+  try{
+    for(var i=0;i<localStorage.length;i++){
+      var k=localStorage.key(i);
+      if(k && k.indexOf(LS+'.draft.')===0) return true;
+    }
+  }catch(e){}
+  return false;
+}
+
+function setSyncMark(on){
+  S.refreshing = !!on;
+  if(typeof renderHeader==='function') renderHeader();
 }
 
 function loadGroup(tab){
   if(!tab) return Promise.resolve(null);
   var c=cacheGet(tab);
   if(c && c.g){ S.g=c.g; S.lastSync=c.ts; applyGroup(); }
+  setSyncMark(true);
   return get({action:'group', tab:tab}).then(function(r){
     if(r && r.ok){
-      S.g=r.group; S.today=r.today||todayISO(); S.lastSync=Date.now();
-      cacheSet(tab, r.group); applyGroup();
+      S.today=r.today||todayISO();
+      cacheSet(tab, r.group);
+      if(busyNow() || (Date.now() - (S.lastTouch||0) < 800)){
+        // فيه شغل مفتوح — نحدّث الكاش بس ونستنى لما يقفل
+        S.pendingRefresh = r.group;
+      } else {
+        S.g=r.group; S.lastSync=Date.now(); applyGroup();
+      }
+      setSyncMark(false);
       return r.group;
     }
     throw new Error((r&&r.error)||'error');
   }).catch(function(){
+    setSyncMark(false);
     if(!S.g) toast('مش قادر أحمّل بيانات المجموعة — اتأكد من النت', 3200);
     return S.g;
   });
@@ -713,7 +745,8 @@ function renderHeader(){
   $('brandTitle').textContent='مقرأة دار السعادة';
   var stamp='';
   if(S.lastSync){ var d=new Date(S.lastSync); stamp=' · اتحدّث من الشيت '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
-  $('brandSub').textContent = g ? ((g.label||g.tab)+' · الشيخ '+(g.teacher||'—')+stamp) : 'جارٍ التحميل…';
+  var updating = S.refreshing ? ' · بيتحدّث…' : '';
+  $('brandSub').textContent = g ? ((g.label||g.tab)+' · الشيخ '+(g.teacher||'—')+stamp+updating) : 'جارٍ التحميل…';
 }
 
 function renderHero(){
@@ -1300,7 +1333,14 @@ function openGroups(){
 }
 
 function openSheet(){ $('scrim').classList.add('on'); $('sheet').classList.add('on'); }
-function closeSheet(){ $('scrim').classList.remove('on'); $('sheet').classList.remove('on'); }
+function closeSheet(){
+  $('scrim').classList.remove('on'); $('sheet').classList.remove('on');
+  // لو كان فيه تحديث من السيرفر وصل أثناء فتح الكارت، نطبّقه دلوقتي
+  if(S.pendingRefresh){
+    var pr=S.pendingRefresh; S.pendingRefresh=null;
+    if(!busyNow()){ S.g=pr; S.lastSync=Date.now(); applyGroup(); }
+  }
+}
 
 function saveAttendance(){
   var entries=Object.keys(S.marks).filter(function(n){ return (S.marks[n]||'')!==(S.base[n]||''); })
@@ -1812,7 +1852,17 @@ function init(){
   });
 
   if('serviceWorker' in navigator){
-    window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(function(reg){
+        try{ reg.update(); }catch(e){}
+      }).catch(function(){});
+      // لو نسخة جديدة من الـ service worker أخدت السيطرة: إعادة تحميل مرة واحدة بس
+      var KEY='mq.sw.reloaded';
+      navigator.serviceWorker.addEventListener('controllerchange', function(){
+        try{ if(sessionStorage.getItem(KEY)==='1') return; sessionStorage.setItem(KEY,'1'); }catch(e){}
+        location.reload();
+      });
+    });
   }
 }
 
