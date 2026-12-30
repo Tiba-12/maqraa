@@ -440,6 +440,8 @@ html[data-theme="dark"] .ftitle{color:#EAF6EF}
       <div class="section-title">طلبات الدخول <span id="pendCount" class="badge g2"></span></div>
       <div class="card"><div class="list" id="pendList"></div></div>
     </div>
+    <div class="section-title">لوحة المشرف <span class="badge g2" id="supMonth"></span></div>
+    <div class="card" style="padding:12px"><div id="supBoard"><div class="tiny muted">جارٍ التحميل…</div></div></div>
     <div class="statgrid" id="adminStats"></div>
     <div id="peopleSection" class="hide">
       <div class="section-title">الناس والصلاحيات</div>
@@ -574,7 +576,7 @@ html[data-theme="dark"] .ftitle{color:#EAF6EF}
 (function(){
 'use strict';
 
-var API   = 'https://script.google.com/macros/s/AKfycbwJO9skAfokL5niZr1Q1YZMbYMVRjLnljKk9o86A_BwyOub9Io39CuoCRFOYaAoxG1DFQ/exec';
+var API   = 'https://script.google.com/macros/s/AKfycbzL3qRlpC8MSxKnphPm8Q7_-GzS4smYtlbQqjwvBHF8Fnf4bwAyfWp-YNcyxAn9VQoNZQ/exec';
 var TOK_KEY = 'mq.tok', ME_KEY = 'mq.me';
 var SHEET_URL = 'https://docs.google.com/spreadsheets/d/14IFM9eWU88enj0_cuqC_Y0Gqjn0lyCl2IUVvUrjF3fc/edit';
 var LS = 'maqraa.v1';
@@ -1459,6 +1461,7 @@ function renderPending(){
   });
 }
 function renderAdmin(){
+  renderSupBoard();
   var el=$('adminStats'); if(!el) return;
   renderPending(); renderPeople(); renderMonth();
   if(!S.all || !S.all.length){
@@ -1506,6 +1509,52 @@ function renderAdmin(){
       setView('att'); loadGroup(S.tab);
     });
   });
+}
+
+function renderSupBoard(){
+  var box=$('supBoard'); if(!box) return;
+  get({action:'supOverview'}).then(function(r){
+    if(!r || !r.ok){ box.innerHTML='<div class="tiny muted">مش قادر أجيب بيانات اللوحة</div>'; return; }
+    var d=r, html='';
+    var days=(d.sessionDays||[]).map(function(x){ return x===0?'الأحد':(x===3?'الأربع':'يوم '+x); }).join(' و');
+    if($('supMonth')) $('supMonth').textContent = d.month||'';
+    html+='<div class="tiny muted" style="margin-bottom:8px">الشهر '+esc(d.month||'')+' · الجلسات: '+esc(days)+' · بتنتهي '+(d.sessionEnd==='20:00'?'٨ مساءً':esc(d.sessionEnd||''))+'</div>';
+
+    html+='<div class="section-title" style="margin:10px 0 6px">النقص — الأهم الأول</div>';
+    if(!(d.shortfall||[]).length) html+='<div class="tiny muted">مفيش حالات نقص مسجلة</div>';
+    else html+=(d.shortfall||[]).slice(0,12).map(function(x){
+      return '<div style="padding:8px 0;border-bottom:1px solid var(--line)">'+
+        '<div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(x.name)+'</b><span class="badge '+(x.severity>=4?'g3':'g2')+'">'+esc(x.tab||'')+'</span></div>'+
+        '<div class="tiny" style="color:var(--red);margin-top:2px">'+esc(x.why)+'</div>'+
+        '<div class="tiny muted" style="margin-top:2px">'+esc(x.guide)+'</div></div>';
+    }).join('');
+
+    html+='<div class="section-title" style="margin:14px 0 6px">المتفوقون</div>';
+    html+=(d.top||[]).slice(0,10).map(function(x){
+      return '<div class="kv"><span>'+esc(x.name)+' <span class="tiny muted">'+esc(x.tab||'')+'</span></span>'+
+             '<span><b>'+num(x.total)+'</b> <span class="badge '+gradeClass(x.grade)+'">'+esc(x.grade||'—')+'</span></span></div>';
+    }).join('') || '<div class="tiny muted">مفيش درجات مسجلة</div>';
+
+    html+='<div class="section-title" style="margin:14px 0 6px">الترتيب العام</div>';
+    html+=(d.ranking||[]).slice(0,20).map(function(x){
+      return '<div class="kv"><span>'+x.rank+'. '+esc(x.name)+' <span class="tiny muted">'+esc(x.tab||'')+'</span></span>'+
+             '<span><b>'+num(x.total)+'</b> <span class="badge '+gradeClass(x.grade)+'">'+esc(x.grade||'—')+'</span></span></div>';
+    }).join('') || '<div class="tiny muted">مفيش ترتيب بعد</div>';
+
+    html+='<div class="section-title" style="margin:14px 0 6px">لكل مجموعة</div>';
+    Object.keys(d.groups||{}).forEach(function(k){
+      var g=d.groups[k];
+      html+='<div style="margin:10px 0;padding:8px;border:1px solid var(--line);border-radius:12px">'+
+        '<div style="display:flex;justify-content:space-between"><b>'+esc(g.label||k)+'</b><span><b>'+num(g.avg)+'</b> <span class="badge '+gradeClass(g.grade)+'">'+esc(g.grade||'—')+'</span></span></div>'+
+        '<div class="tiny muted">الشيخ '+esc(g.teacher||'—')+' · المتوسط '+(g.monthAvgBasis?('('+esc(g.monthAvgBasis)+')'):'')+'</div>';
+      html+='<div class="tiny" style="margin-top:6px;font-weight:700">ترتيب الدرجات</div>';
+      html+=(g.ranking||[]).slice(0,8).map(function(x){ return '<div class="tiny">'+x.rank+'. '+esc(x.name)+' — '+num(x.total)+' '+esc(x.grade||'')+'</div>'; }).join('') || '<div class="tiny muted">مفيش</div>';
+      html+='<div class="tiny" style="margin-top:6px;font-weight:700">ترتيب الحضور</div>';
+      html+=(g.attRanking||[]).slice(0,8).map(function(x){ return '<div class="tiny">'+x.rank+'. '+esc(x.name)+' — حضر '+x.present+' · غاب '+x.absent+' · بعذر '+x.excused+'</div>'; }).join('') || '<div class="tiny muted">مفيش</div>';
+      html+='</div>';
+    });
+    box.innerHTML=html;
+  }).catch(function(){ box.innerHTML='<div class="tiny muted">مش قادر أجيب بيانات اللوحة</div>'; });
 }
 
 function renderAdminStudents(){
