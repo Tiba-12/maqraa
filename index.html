@@ -577,6 +577,7 @@ html[data-theme="dark"] .ftitle{color:#EAF6EF}
 (function(){
 'use strict';
 
+var BUILD = '2026-12-30-2';
 var API   = 'https://script.google.com/macros/s/AKfycbxh1XITrbxIcIfw_03S_TWyZssh2Bb1FK-lubkYgUm6uw_otGC_-G-E6lcgOtNqjk93_A/exec';
 var TOK_KEY = 'mq.tok', ME_KEY = 'mq.me';
 var SHEET_URL = 'https://docs.google.com/spreadsheets/d/14IFM9eWU88enj0_cuqC_Y0Gqjn0lyCl2IUVvUrjF3fc/edit';
@@ -1514,6 +1515,7 @@ function renderAdmin(){
 
 function renderSupBoard(){
   var box=$('supBoard'); if(!box) return;
+  if(!isSup()){ var wrap=box.closest('.card'); if(wrap) wrap.classList.add('hide'); box.innerHTML=''; return; }
   get({action:'supOverview'}).then(function(r){
     if(!r || !r.ok){ box.innerHTML='<div class="tiny muted">مش قادر أجيب بيانات اللوحة</div>'; return; }
     var d=r, html='';
@@ -1783,7 +1785,7 @@ function init(){
     var meNow=ME()||{};
     if(meNow.tab && S.tab!==meNow.tab){ S.tab=meNow.tab; S.g=null; save(); }
     var it=$('inpTeacher'); if(it && S.teacher){ it.value=S.teacher; it.readOnly=true; }
-    setView(S.view);
+    setView(S.view==='admin' ? 'att' : S.view);
     renderMyMsgs();
   }
   loadGroups().then(function(){
@@ -1811,7 +1813,17 @@ function init(){
   });
 
   if('serviceWorker' in navigator){
-    window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(function(reg){
+        try{ reg.update(); }catch(e){}
+      }).catch(function(){});
+      // لو نسخة جديدة من الـ service worker أخدت السيطرة: إعادة تحميل مرة واحدة بس
+      var KEY='mq.sw.reloaded';
+      navigator.serviceWorker.addEventListener('controllerchange', function(){
+        try{ if(sessionStorage.getItem(KEY)==='1') return; sessionStorage.setItem(KEY,'1'); }catch(e){}
+        location.reload();
+      });
+    });
   }
 }
 
