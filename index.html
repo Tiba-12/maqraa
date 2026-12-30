@@ -400,6 +400,7 @@ html[data-theme="dark"] .ftitle{color:#EAF6EF}
 
 <main>
   <section id="view-att">
+    <div id="myMsgs" class="hide"></div>
     <div class="hero" id="hero">
       <div class="k">الجلسة</div>
       <div class="d" id="heroDate">—</div>
@@ -576,7 +577,7 @@ html[data-theme="dark"] .ftitle{color:#EAF6EF}
 (function(){
 'use strict';
 
-var API   = 'https://script.google.com/macros/s/AKfycbw4gD7TlwtFDXYi4xJ2AYXoNWuQePtzXYvJlHXDYHUO0zwPTTZcSrFJpqEvN2s3a0x9Pw/exec';
+var API   = 'https://script.google.com/macros/s/AKfycbxh1XITrbxIcIfw_03S_TWyZssh2Bb1FK-lubkYgUm6uw_otGC_-G-E6lcgOtNqjk93_A/exec';
 var TOK_KEY = 'mq.tok', ME_KEY = 'mq.me';
 var SHEET_URL = 'https://docs.google.com/spreadsheets/d/14IFM9eWU88enj0_cuqC_Y0Gqjn0lyCl2IUVvUrjF3fc/edit';
 var LS = 'maqraa.v1';
@@ -1553,8 +1554,45 @@ function renderSupBoard(){
       html+=(g.attRanking||[]).slice(0,8).map(function(x){ return '<div class="tiny">'+x.rank+'. '+esc(x.name)+' — حضر '+x.present+' · غاب '+x.absent+' · بعذر '+x.excused+'</div>'; }).join('') || '<div class="tiny muted">مفيش</div>';
       html+='</div>';
     });
+    html+='<div class="section-title" style="margin:14px 0 6px">رسالة لمعلم</div>';
+    var seen={}, opts='';
+    Object.keys(d.groups||{}).forEach(function(k){
+      var t=(d.groups[k].teacher||'').trim(); if(!t || seen[t]) return; seen[t]=1;
+      opts+='<option value="'+esc(t)+'">'+esc(t)+' — '+esc(d.groups[k].label||k)+'</option>';
+    });
+    if(!opts) opts='<option value="">مفيش معلمين مسجلين</option>';
+    html+='<div style="display:flex;gap:6px;flex-wrap:wrap"><select id="msgTo" class="inp" style="flex:1;min-width:140px">'+opts+'</select></div>'+
+          '<textarea id="msgText" class="inp" rows="3" placeholder="اكتب الرسالة…" style="margin-top:6px;width:100%"></textarea>'+
+          '<button class="btn" id="msgSend" style="margin-top:6px">إرسال للمعلم</button>'+
+          '<div class="tiny muted" id="msgStat" style="margin-top:4px"></div>';
     box.innerHTML=html;
+    var sb=$('msgSend');
+    if(sb) sb.addEventListener('click', function(){
+      var to=($('msgTo')||{}).value||'', tx=(($('msgText')||{}).value||'').trim();
+      if(!to || !tx){ toast('اختار المعلم واكتب الرسالة'); return; }
+      sb.disabled=true; sb.textContent='بيتبعت…';
+      post({action:'sendTeacherMsg', to:to, text:tx}).then(function(r){
+        sb.disabled=false; sb.textContent='إرسال للمعلم';
+        if(r && r.ok){ toast('اتبعتت ✓'); $('msgText').value=''; if($('msgStat')) $('msgStat').textContent='اتبعتت لـ '+to; }
+        else toast('مش اتبعتت');
+      }).catch(function(){ sb.disabled=false; sb.textContent='إرسال للمعلم'; toast('مش اتبعتت'); });
+    });
   }).catch(function(){ box.innerHTML='<div class="tiny muted">مش قادر أجيب بيانات اللوحة</div>'; });
+}
+
+function renderMyMsgs(){
+  var box=$('myMsgs'); if(!box) return;
+  var me=ME()||{};
+  if(!me.name || me.role==='sup'){ box.classList.add('hide'); return; }
+  get({action:'teacherMsgs', 'for': me.name}).then(function(r){
+    var list=(r && r.ok && r.messages) ? r.messages : [];
+    if(!list.length){ box.classList.add('hide'); box.innerHTML=''; return; }
+    box.classList.remove('hide');
+    box.innerHTML='<div class="card" style="padding:10px"><div class="section-title" style="margin:0 0 6px">رسائل من المشرف</div>'+
+      list.slice(0,3).map(function(m){
+        return '<div style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="tiny muted">'+esc(m.from||'')+' · '+esc(m.ts||'')+'</div><div>'+esc(m.text||'')+'</div></div>';
+      }).join('')+'</div>';
+  }).catch(function(){});
 }
 
 function renderAdminStudents(){
@@ -1746,6 +1784,7 @@ function init(){
     if(meNow.tab && S.tab!==meNow.tab){ S.tab=meNow.tab; S.g=null; save(); }
     var it=$('inpTeacher'); if(it && S.teacher){ it.value=S.teacher; it.readOnly=true; }
     setView(S.view);
+    renderMyMsgs();
   }
   loadGroups().then(function(){
     if(!S.tab && S.groups.length) S.tab=S.groups[0].tab;
@@ -1758,6 +1797,7 @@ function init(){
     if(document.hidden) return;
     if(document.getElementById('scrim') && document.getElementById('scrim').classList.contains('on')) return;
     if(!S.g || !S.g.tab) return;
+    renderMyMsgs();
     if((S.queue||[]).length){ flushQueue(); return; }
     loadGroup(S.g.tab).catch(function(){});
   }, 60000);
