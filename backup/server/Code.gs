@@ -10,7 +10,7 @@
  * الكلمات السرية والأكواد والتوكنات ماتتسجلش في أي جدول ولا في الرد (غير التوكن نفسه عند الدخول).
  */
 
-var VERSION = 'server-2026-12-30-1';
+var VERSION = 'server-2026-12-31-1';
 
 // ---------- إعدادات ----------
 var TZ = 'Africa/Cairo';
@@ -36,11 +36,11 @@ var GROUP_TABS = DIGITS.map(function (d) { return 'المجموعة ' + d; });
 
 var TAB = {
   ALLOWED: 'المسموح لهم',
-  ATT: 'الحضور والغياب',
+  ATT: 'حضور المنصة',
   REQ: 'طلبات الدخول',
   MSG: 'رسائل',
   HIST: 'سجل الطالب',
-  LOG: 'سجل التطبيق'
+  LOG: 'سجل المنصة'
 };
 
 // ---------- العناوين ----------
@@ -277,10 +277,98 @@ function teacherOf(tab) {
   return r ? r.name : '';
 }
 
+// ---------- شكل جدول المجموعة الحقيقي ----------
+// صفوف ١-٣ عناوين، صف ٤ عناوين الأعمدة، وبعده الطلاب، وبعدهم عنوان كشف الحضور وجدوله
+// (صفوفه معمولة بمعادلات بتشاور على صفوف الطلاب). الكود بيدوّر على الأماكن دي بدل ما يفترض.
+var NUMLIKE = /^[0-9\u0660-\u0669]+$/;
+function groupLayout(s) {
+  var last = s.getLastRow();
+  var data = last ? s.getRange(1, 1, last, 2).getValues() : [];
+  var lay = {head: 0, end: 0, rows: [], blanks: [], lastStudent: 0, boundary: 0, matHead: 0, matLast: 0};
+  for (var i = 0; i < Math.min(data.length, 15); i++) {
+    if (squash(data[i][1]) === 'الاسم') { lay.head = i + 1; break; }
+  }
+  if (!lay.head) return lay;
+  var end = data.length;
+  for (var j = lay.head; j < data.length; j++) {
+    var a = squash(data[j][0]), b = squash(data[j][1]);
+    if (b === 'الاسم' || (!b && a && !NUMLIKE.test(a))) { lay.boundary = j + 1; end = j; break; }
+  }
+  lay.end = end;
+  lay.lastStudent = lay.head;
+  for (var k = lay.head; k < end; k++) {
+    if (squash(data[k][1])) { lay.rows.push(k + 1); lay.lastStudent = k + 1; }
+    else lay.blanks.push(k + 1);
+  }
+  if (lay.boundary) {
+    for (var m = lay.boundary - 1; m < data.length; m++) {
+      if (squash(data[m][1]) === 'الاسم') { lay.matHead = m + 1; break; }
+    }
+    if (lay.matHead) lay.matLast = Math.max(lay.matHead, last);
+  }
+  return lay;
+}
+
 // جدول المجموعة (الطلاب الحاليين)
 function groupRecs(tab) {
-  return rowsOf(sh(tab), GCOL).map(function (r) { r.name = squash(r.name); return r; })
-    .filter(function (r) { return r.name; });
+  var s = sh(tab);
+  var lay = groupLayout(s);
+  if (!lay.head) throw new SrvErr('setup_needed', {tab: tab});
+  if (!lay.rows.length) return [];
+  var vals = s.getRange(1, 1, lay.end, GCOL.murajaa).getValues();
+  return lay.rows.map(function (r) {
+    var o = {_r: r};
+    Object.keys(GCOL).forEach(function (k) { o[k] = vals[r - 1][GCOL[k] - 1]; });
+    o.name = squash(o.name);
+    return o;
+  });
+}
+
+function matrixFormulas(s, r, row) {
+  s.getRange(row, 1).setFormula('=$A' + r);
+  s.getRange(row, 2).setFormula('=IF($B' + r + '="","",$B' + r + ')');
+}
+// يضيف سطر طالب جديد (ويطلع له سطر في جدول الحضور اللي تحته لو موجود). بيرجّع رقم الصف
+function addStudentRow(s) {
+  var lay = groupLayout(s);
+  if (!lay.head) throw new SrvErr('setup_needed', {tab: s.getName()});
+  if (lay.blanks.length) return lay.blanks[0];
+  var r = lay.lastStudent + 1;
+  if (!lay.boundary) return r;
+  if (!lay.matHead) throw new SrvErr('layout_unexpected', {tab: s.getName()});
+  var ncols = Math.max(s.getLastColumn(), 18);
+  var prev = lay.matLast > lay.matHead ? lay.matLast : 0;
+  if (prev && !/^=\$?A\$?\d+$/.test(s.getRange(prev, 1).getFormula())) {
+    throw new SrvErr('layout_unexpected', {tab: s.getName()});
+  }
+  s.insertRowAfter(lay.lastStudent);
+  var row = lay.matLast + 2;
+  if (prev) {
+    var src = s.getRange(prev + 1, 1, 1, ncols);
+    var formulas = src.getFormulas()[0];
+    src.copyTo(s.getRange(row, 1, 1, ncols));
+    formulas.forEach(function (f, i) { if (!f) s.getRange(row, i + 1).clearContent(); });
+  } else {
+    ['O', 'P', 'Q'].forEach(function (col, i) {
+      s.getRange(row, 15 + i).setFormula('=COUNTIF($C' + row + ':$M' + row + ',"' + ATT_CODES[i] + '")');
+    });
+  }
+  matrixFormulas(s, r, row);
+  return r;
+}
+// يشيل سطر طالب (وسطره في جدول الحضور الأول عشان المعادلات ماتبوظش)
+function removeStudentRow(s, r) {
+  var lay = groupLayout(s);
+  if (lay.matHead && lay.matLast > lay.matHead) {
+    var fs = s.getRange(lay.matHead + 1, 1, lay.matLast - lay.matHead, 1).getFormulas();
+    var hit = -1;
+    for (var i = 0; i < fs.length; i++) {
+      if (fs[i][0].replace(/\$/g, '') === '=A' + r) { hit = i; break; }
+    }
+    if (hit < 0) throw new SrvErr('layout_unexpected', {tab: s.getName()});
+    s.deleteRow(lay.matHead + 1 + hit);
+  }
+  s.deleteRow(r);
 }
 function setFormulas(s, r) {
   s.getRange(r, GCOL.total).setFormula('=IF(COUNT(E' + r + ',Y' + r + ',G' + r + ')=0,"",ROUND(AVERAGE(E' + r + ',Y' + r + ',G' + r + '),1))');
@@ -736,8 +824,8 @@ function addStudent(p, ctx) {
   if (recs.some(function (r) { return r.name === name; })) throw new SrvErr('exists');
   var parts = textIn(p.parts, 200);
   var surah = textIn(p.surah, 60);
-  var r = s.getLastRow() + 1;
-  setCell(s, r, GCOL.num, recs.length + 1);
+  var r = addStudentRow(s);
+  setCell(s, r, GCOL.num, r - groupLayout(s).head);
   setCell(s, r, GCOL.name, name);
   setCell(s, r, GCOL.parts, parts);
   setCell(s, r, GCOL.surah, surah);
@@ -943,8 +1031,8 @@ function moveStudent(p) {
   var dst = sh(to);
   var dstRecs = groupRecs(to);
   if (dstRecs.some(function (r) { return r.name === name; })) throw new SrvErr('exists');
-  var r = dst.getLastRow() + 1;
-  setCell(dst, r, GCOL.num, dstRecs.length + 1);
+  var r = addStudentRow(dst);
+  setCell(dst, r, GCOL.num, r - groupLayout(dst).head);
   setCell(dst, r, GCOL.name, name);
   ['parts', 'surah', 'hSurah', 'hFrom', 'hTo', 'mSurah', 'mFrom', 'mTo', 'hifz', 'murajaa', 'suluk', 'notes'].forEach(function (k) {
     var v = src[k] === undefined ? '' : src[k];
@@ -955,7 +1043,7 @@ function moveStudent(p) {
   at.rows.filter(function (x) { return x.name === name && x.group === from; }).forEach(function (x) {
     setCell(at.sh, x._r, 2, to);
   });
-  sh(from).deleteRow(src._r);
+  removeStudentRow(sh(from), src._r);
   return {};
 }
 
@@ -1060,13 +1148,51 @@ function ensureTab(name, head, appendMissing) {
   return (added.length ? 'أضفت عناوين ناقصة في ' + name + ': ' + added.join('، ') : 'تمام: ' + name);
 }
 
+// جدول مجموعة جديد بنفس شكل الحقيقي. seeds = أسماء طلاب للتجربة، blanks = صفوف فاضية بعدهم
+function ensureGroupTab(name, seeds, blanks) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss.getSheetByName(realTab(name))) return 'موجود، ماتغيرش: ' + name;
+  var s = ss.insertSheet(realTab(name));
+  setCell(s, 1, 1, 'مقرأة دار السعادة');
+  setCell(s, 2, 1, 'كشف متابعة الحفظ والدرجات والمواظبة');
+  setCell(s, 3, 1, 'الشيخ / - | ' + name);
+  GROUP_HEAD.forEach(function (h, i) { if (h) setCell(s, 4, i + 1, h); });
+  seeds = seeds || [];
+  blanks = blanks || 0;
+  var n = seeds.length + blanks;
+  seeds.forEach(function (nm, i) {
+    var r = 5 + i;
+    setCell(s, r, GCOL.num, i + 1);
+    setCell(s, r, GCOL.name, nm);
+    setFormulas(s, r);
+  });
+  var tr = 5 + n;
+  setCell(s, tr, 1, 'كشف الحضور والغياب');
+  setCell(s, tr + 1, 1, 'ح = حاضر، غ = غائب، ب = بعذر');
+  var mh = tr + 2;
+  ['م', 'الاسم'].forEach(function (h, i) { setCell(s, mh, i + 1, h); });
+  setCell(s, mh, 15, 'حاضر'); setCell(s, mh, 16, 'غائب'); setCell(s, mh, 17, 'بعذر'); setCell(s, mh, 18, 'الحضور /٢');
+  for (var i = 0; i < n; i++) {
+    var row = mh + 1 + i, r2 = 5 + i;
+    matrixFormulas(s, r2, row);
+    ['O', 'P', 'Q'].forEach(function (col, k) {
+      s.getRange(row, 15 + k).setFormula('=COUNTIF($C' + row + ':$M' + row + ',"' + ATT_CODES[k] + '")');
+    });
+    s.getRange(row, 18).setFormula('=IF(O' + row + '+P' + row + '+Q' + row + '=0,"",ROUND(2*O' + row + '/(O' + row + '+P' + row + '+Q' + row + '),1))');
+  }
+  return 'أنشأت: ' + name;
+}
+
 function setup() {
   var log = [];
   log.push(ensureTab(TAB.ALLOWED, ALLOWED_HEAD, true));
-  GROUP_TABS.forEach(function (t) {
-    log.push(ensureTab(t, GROUP_HEAD, false));
-    if (hasTab(t) && squash(sh(t).getRange(1, 2).getValue()) !== 'الاسم') {
-      log.push('تحذير: عمود الاسم في ' + t + ' مش في مكانه (B)، راجع الشيت');
+  GROUP_TABS.forEach(function (t, i) {
+    var seeds = [], blanks = 0;
+    if (TESTING && i === 0) seeds = ['اختبار أول', 'اختبار ثان'];
+    if (TESTING && i === 1) { seeds = ['اختبار ثالث', 'اختبار رابع']; blanks = 1; }
+    log.push(ensureGroupTab(t, seeds, blanks));
+    if (hasTab(t) && !groupLayout(sh(t)).head) {
+      log.push('تحذير: مش لاقي عمود "الاسم" في ' + t + '، راجع الشيت');
     }
   });
   log.push(ensureTab(TAB.ATT, ['الاسم', 'المجموعة'], true));
@@ -1075,6 +1201,29 @@ function setup() {
   log.push(ensureTab(TAB.HIST, HIST_HEAD, true));
   log.push(ensureTab(TAB.LOG, LOG_HEAD, true));
   var text = 'الإصدار ' + VERSION + '\n' + log.join('\n');
+  Logger.log(text);
+  return text;
+}
+
+// تنضيف عناوين زودتها النسخة القديمة من setup في جداولك الحقيقية (بيمسح العنوان بس، ولازم يكون الباقي فاضي)
+function cleanStray() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var out = [];
+  function clean(tab, heads, col) {
+    var s = ss.getSheetByName(tab);
+    if (!s) { out.push('مفيش ' + tab); return; }
+    var got = s.getRange(1, col, 1, heads.length).getValues()[0].map(squash);
+    if (JSON.stringify(got) !== JSON.stringify(heads)) { out.push(tab + ': العناوين مش زي المتوقع، ماتغيرش'); return; }
+    var lr = s.getLastRow();
+    var rest = lr > 1 ? s.getRange(2, col, lr - 1, heads.length).getValues() : [];
+    var full = rest.some(function (row) { return row.some(function (v) { return squash(v) !== ''; }); });
+    if (full) { out.push(tab + ': فيه بيانات تحت العناوين، ماتغيرش'); return; }
+    s.getRange(1, col, 1, heads.length).clearContent();
+    out.push(tab + ': مسحت العناوين الزيادة');
+  }
+  clean('الحضور والغياب', ['الاسم', 'المجموعة'], 25);
+  clean('سجل التطبيق', ['الإجراء', 'من', 'النتيجة', 'الإصدار'], 6);
+  var text = out.join('\n');
   Logger.log(text);
   return text;
 }
@@ -1180,9 +1329,26 @@ function runChecks(check) {
   check('الشيخ يشوف مجموعته', T({action: 'group', token: TT, tab: TG}).ok === true);
   check('الشيخ مايشوفش مجموعة تانية', T({action: 'group', token: TT, tab: OTHER}).error === 'forbidden');
 
+  var sPre = sh(TG);
+  var lp = groupLayout(sPre);
+  var lay0 = lp;
+  check('التجربة بتبني شكل المجموعة الحقيقي (٢ طالب وجدول حضور ٢)', lp.head === 4 && lp.rows.length === 2 && lp.matLast - lp.matHead === 2);
+  setCell(sPre, lp.matHead + 1, 3, 'ح');
+  check('علامة حضور مكتوبة باليد اتحسبت في العمود O', sPre.getRange(lp.matHead + 1, 15).getValue() === 1);
   check('إضافة طالب', T({action: 'addStudent', token: TT, tab: TG, name: STU, parts: 'جزء ١', surah: 'البقرة'}).ok === true);
   check('نفس الطالب مرتين بيترفض', T({action: 'addStudent', token: TT, tab: TG, name: STU, parts: '', surah: ''}).error === 'exists');
   check('الطالب ظاهر في المجموعة', T({action: 'group', token: TT, tab: TG}).group.students.some(function (x) { return x.name === STU; }));
+
+  // ---- شكل الجدول الحقيقي: الطلاب فوق، جدول الحضور تحتهم ----
+  var sTG = sh(TG);
+  check('المجموعة مابتعرضش عناوين ولا سطور الحضور كأنها طلاب', T({action: 'group', token: TT, tab: TG}).group.students.length === 3);
+  var lay1 = groupLayout(sTG);
+  check('الطالب اتضاف تحت آخر طالب', lay1.rows.length === 3 && squash(sTG.getRange(lay1.rows[2], GCOL.name).getValue()) === STU);
+  check('عنوان كشف الحضور لسه موجود ونزل سطر', squash(sTG.getRange(lay1.boundary, 1).getValue()) === 'كشف الحضور والغياب' && lay1.boundary === lay0.boundary + 1);
+  check('جدول الحضور زاد سطر واحد بس', lay1.matLast - lay1.matHead === 3);
+  check('سطر الحضور الجديد مربوط بالطالب', sTG.getRange(lay1.matLast, 1).getFormula() === '=$A' + lay1.rows[2] && squash(sTG.getRange(lay1.matLast, 2).getValue()) === STU && sTG.getRange(lay1.matLast, 3).getValue() === '');
+  check('سطور الحضور القديمة ماتغيرتش', sTG.getRange(lay1.matHead + 1, 1).getFormula() === '=$A' + lay1.rows[0] && sTG.getRange(lay1.matHead + 2, 1).getFormula() === '=$A' + lay1.rows[1]);
+  check('الطلاب القدام لسه في مكانهم', squash(sTG.getRange(lay1.rows[0], GCOL.name).getValue()) === 'اختبار أول' && squash(sTG.getRange(lay1.rows[1], GCOL.name).getValue()) === 'اختبار ثان');
 
   var prog = {action: 'progress', token: TT, opId: 't-op-1', tab: TG, date: DAY, entries: [{
     name: STU, parts: 'جزء ١', hSurah: 'البقرة', hFrom: '1', hTo: '5', mSurah: '', mFrom: '', mTo: '',
@@ -1218,6 +1384,12 @@ function runChecks(check) {
   check('نقل الطالب للمسئول بس', T({action: 'moveStudent', token: TT, fromTab: TG, toTab: OTHER, name: STU}).error === 'forbidden');
   check('المسئول ينقل الطالب', T({action: 'moveStudent', token: S, fromTab: TG, toTab: OTHER, name: STU}).ok === true);
   check('الطالب اتشال من المجموعة القديمة', !T({action: 'group', token: TT, tab: TG}).group.students.some(function (x) { return x.name === STU; }));
+  var layTG = groupLayout(sh(TG));
+  check('الطالب اتشال من الجدول وجدول الحضور بتاعه', layTG.rows.length === 2 && layTG.matLast - layTG.matHead === 2 && sh(TG).getRange(layTG.matHead + 1, 3).getValue() === 'ح');
+  var sOT = sh(OTHER);
+  var layOT = groupLayout(sOT);
+  check('الطالب دخل الصف الفاضي في المجموعة التانية من غير ما الجدول يتحرك', layOT.rows.length === 3 && layOT.matLast - layOT.matHead === 3 && squash(sOT.getRange(7, GCOL.name).getValue()) === STU && layOT.boundary === 8);
+  check('باقي طلاب المجموعة التانية في مكانهم', squash(sOT.getRange(5, GCOL.name).getValue()) === 'اختبار ثالث' && squash(sOT.getRange(6, GCOL.name).getValue()) === 'اختبار رابع');
 
   check('لوحة المسئول شغالة', T({action: 'supOverview', token: S}).ok === true);
   check('لوحة المسئول مش للشيخ', T({action: 'supOverview', token: TT}).error === 'forbidden');
