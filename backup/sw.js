@@ -1,5 +1,5 @@
 /* مقرأة دار السعادة — نسخة تجريبية — service worker */
-const CACHE = 'maqraa-backup-v2';
+const CACHE = 'maqraa-backup-v3';
 const PREFIX = 'maqraa-backup-';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
