@@ -1271,6 +1271,7 @@ function selfTest() {
 
 function runChecks(check) {
   var T = handle;
+  var RUN = String(new Date().getTime());
   var P1 = 'pass-123456';
   var TEACH = 'teach-999';
   var TG = GROUP_TABS[0];
@@ -1351,22 +1352,22 @@ function runChecks(check) {
   check('سطور الحضور القديمة ماتغيرتش', sTG.getRange(lay1.matHead + 1, 1).getFormula() === '=$A' + lay1.rows[0] && sTG.getRange(lay1.matHead + 2, 1).getFormula() === '=$A' + lay1.rows[1]);
   check('الطلاب القدام لسه في مكانهم', squash(sTG.getRange(lay1.rows[0], GCOL.name).getValue()) === 'اختبار أول' && squash(sTG.getRange(lay1.rows[1], GCOL.name).getValue()) === 'اختبار ثان');
 
-  var prog = {action: 'progress', token: TT, opId: 't-op-1', tab: TG, date: DAY, entries: [{
+  var prog = {action: 'progress', token: TT, opId: 't-op-1-' + RUN, tab: TG, date: DAY, entries: [{
     name: STU, parts: 'جزء ١', hSurah: 'البقرة', hFrom: '1', hTo: '5', mSurah: '', mFrom: '', mTo: '',
     hifz: 8, murajaa: 9, suluk: 10, notes: 'جيد', total: 9, grade: 'ممتاز'}]};
   var pr = T(prog);
   check('الدرجات اتحفظت واتقرت تاني من غير فروق', pr.ok === true && pr.written === 1 && pr.mismatches.length === 0);
   check('نفس الحفظ مرتين ماينكررش', T(prog).duplicate === true);
-  check('درجة أكبر من ١٠ بتترفض', T({action: 'progress', token: TT, opId: 't-op-2', tab: TG, date: DAY,
+  check('درجة أكبر من ١٠ بتترفض', T({action: 'progress', token: TT, opId: 't-op-2-' + RUN, tab: TG, date: DAY,
     entries: [{name: STU, hifz: 11, murajaa: '', suluk: '', parts: '', hSurah: '', hFrom: '', hTo: '', mSurah: '', mFrom: '', mTo: '', notes: ''}]}).error === 'bad_input');
-  check('تاريخ غلط بيترفض', T({action: 'progress', token: TT, opId: 't-op-3', tab: TG, date: '30/12/2026',
+  check('تاريخ غلط بيترفض', T({action: 'progress', token: TT, opId: 't-op-3-' + RUN, tab: TG, date: '30/12/2026',
     entries: [{name: STU, hifz: '', murajaa: '', suluk: '', parts: '', hSurah: '', hFrom: '', hTo: '', mSurah: '', mFrom: '', mTo: '', notes: ''}]}).error === 'bad_input');
-  check('طالب مش في المجموعة بيترفض', T({action: 'progress', token: TT, opId: 't-op-4', tab: TG, date: DAY,
+  check('طالب مش في المجموعة بيترفض', T({action: 'progress', token: TT, opId: 't-op-4-' + RUN, tab: TG, date: DAY,
     entries: [{name: 'اختبار غريب', hifz: 5, murajaa: '', suluk: '', parts: '', hSurah: '', hFrom: '', hTo: '', mSurah: '', mFrom: '', mTo: '', notes: ''}]}).error === 'not_in_group');
 
-  var at1 = T({action: 'attendance', token: TT, opId: 't-att-1', tab: TG, date: DAY, entries: [{name: STU, code: 'ح'}]});
+  var at1 = T({action: 'attendance', token: TT, opId: 't-att-1-' + RUN, tab: TG, date: DAY, entries: [{name: STU, code: 'ح'}]});
   check('الحضور اتحفظ', at1.ok === true && at1.written === 1 && at1.mismatches.length === 0);
-  check('كود حضور غلط بيترفض', T({action: 'attendance', token: TT, opId: 't-att-2', tab: TG, date: DAY, entries: [{name: STU, code: 'س'}]}).error === 'bad_input');
+  check('كود حضور غلط بيترفض', T({action: 'attendance', token: TT, opId: 't-att-2-' + RUN, tab: TG, date: DAY, entries: [{name: STU, code: 'س'}]}).error === 'bad_input');
 
   var hi = T({action: 'history', token: TT, tab: TG, name: STU});
   check('سجل الطالب فيه الحفظ', hi.ok === true && hi.rows.length >= 1 && hi.rows[0].hifz === 8 && hi.rows[0].total === 9);
