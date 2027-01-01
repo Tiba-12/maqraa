@@ -14,6 +14,7 @@ var VERSION = 'server-2026-12-31-1';
 
 // ---------- إعدادات ----------
 var TZ = 'Africa/Cairo';
+var DBG = [];
 var TESTING = false;                 // selfTest بيقلبها true وهو شغال بس
 var TEST_PREFIX = 'اختبار ';         // كل جداول التجربة بتبدأ بيها
 var TOKEN_HOURS = 12;
@@ -1263,7 +1264,7 @@ function selfTest() {
     TESTING = false;
   }
   check('الجداول الحقيقية ماتغيّرتش', JSON.stringify(before) === JSON.stringify(realSnapshot()));
-  var msg = (bad ? 'FAILED' : 'ALL PASSED') + ': ' + lines.length + ' checks, ' + bad + ' failed\n' + lines.join('\n');
+  var msg = (bad ? 'FAILED' : 'ALL PASSED') + ': ' + lines.length + ' checks, ' + bad + ' failed\n' + lines.join('\n') + (bad ? '\nDBG\n' + DBG.join('\n') : '');
   Logger.log(msg);
   return msg;
 }
@@ -1371,6 +1372,7 @@ function runChecks(check) {
   check('سجل الطالب فيه الحفظ', hi.ok === true && hi.rows.length >= 1 && hi.rows[0].hifz === 8 && hi.rows[0].total === 9);
   var gB = T({action: 'group', token: TT, tab: TG}).group;
   var st = gB.students.filter(function (x) { return x.name === STU; })[0] || {};
+  DBG.push('hi=' + JSON.stringify(hi)); DBG.push('st=' + JSON.stringify(st)); DBG.push('att=' + JSON.stringify(gB.attStudents)); DBG.push('hist=' + JSON.stringify(histAll().map(function (h) { return [h.date, h.name, h.tab, h.hifz, h.total]; })));
   check('المجموعة بتعرض القيم المحفوظة', st.hifz === 8 && st.murajaa === 9 && st.notes === 'جيد');
   check('المجموعة بتعرض الحضور', gB.attStudents.some(function (a) { return a.name === STU && a.codes[DAY] === 'ح'; }));
 
@@ -1379,6 +1381,7 @@ function runChecks(check) {
   check('التراجع بيرجّع الخانات الفاضية', un.ok === true && after.hifz === '' && after.murajaa === '');
 
   var cd = T({action: 'clearDay', token: TT, tab: TG, date: DAY, name: STU, alsoAtt: true});
+  DBG.push('cd=' + JSON.stringify(cd));
   check('مسح يوم الطالب بيرجع القيم القديمة والحضور', cd.ok === true && !!cd.prev && cd.attPrev === 'ح');
 
   check('نقل الطالب للمسئول بس', T({action: 'moveStudent', token: TT, fromTab: TG, toTab: OTHER, name: STU}).error === 'forbidden');
